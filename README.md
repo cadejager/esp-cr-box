@@ -18,34 +18,36 @@ Hardware bring-up checklist: `docs/bringup.md`.
 
 ## Wiring
 
-| Fan | PWM GPIO (via 2N3904) | Tach GPIO |
+| Fan | PWM GPIO | Tach GPIO |
 |-----|-----------------------|-----------|
-| 1   | GPIO18                | GPIO22    |
-| 2   | GPIO19                | GPIO23    |
-| 3   | GPIO20                | GPIO2     |
-| 4   | GPIO21                | GPIO6     |
+| 1   | GPIO19   | GPIO18    |
+| 2   | GPIO21   | GPIO20    |
+| 3   | GPIO6    | GPIO22    |
+| 4   | GPIO2    | GPIO23    |
 
 Other pins: onboard RGB LED on GPIO3, BT button on GPIO9.
 
 **Fan header** (standard 4-pin PC fan): pin 1 GND, pin 2 +12V, pin 3 tach, pin 4 PWM.
 
-**PWM, per fan:** GPIO -> 10 kohm -> 2N3904 base; emitter -> GND; collector -> fan
-header pin 4. The fan's own pull-up sets the high level, so the ESP never sees the
-fan's 5 V. The transistor inverts, so the PWM outputs use `inverted: true`.
-While the ESP is booting or unpowered the transistor is off and the fans run at
-full speed, so expect a brief (~1 s) full-speed burst on every reboot.
+**PWM, per fan:** GPIO wired straight to fan header pin 4 (no transistor). Fans
+read a 3.3 V signal fine. The fan's internal pull-up may be 5 V, which is slightly
+outside the ESP's ratings; accepted for this build (spare DEV-2 on hand). While the
+ESP is booting the pin floats and the fan's pull-up runs it at full speed, so expect
+a brief (~1 s) burst on every reboot.
+
+Board layout, hole by hole: [docs/protoboard-layout.md](docs/protoboard-layout.md).
 
 **Tach, per fan:** fan header pin 3 -> GPIO, with a 10 kohm pull-up to 3.3 V.
-The tach is open-collector, 2 pulses per revolution. The config also enables the
-ESP's internal pull-up on every tach pin. Fan 2 currently relies on that alone
-(not enough 10 kohm resistors on hand), so check its readings during bring-up.
+The tach is open-collector, 2 pulses per revolution. Every fan has its own external
+pull-up (4 resistors total). The internal pull-up is also enabled, only so an empty
+channel reads 0 instead of floating.
 
 **Power:** 12 V adapter -> every fan's pin 2 and the R-78E5.0 regulator input.
-Regulator output -> DEV-2 `5V` pin. Common ground everywhere.
+Regulator output -> 1N5817 Schottky diode -> DEV-2 `5V` pin. Common ground everywhere.
 
-> **Warning: never have USB-C and the 5V pin powered at the same time.**
-> For the first USB flash, disconnect the regulator output from the 5V pin.
-> After that, update over Wi-Fi (OTA).
+> **Warning: once the regulator is fitted, never plug in USB-C.** The regulator
+> and diode go in last, after testing (the DEV-2 runs from USB during testing,
+> with 12 V on the jack for the fans only). After that, update over Wi-Fi (OTA).
 
 ## Setup
 

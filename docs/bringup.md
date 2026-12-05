@@ -8,11 +8,11 @@ Board / date / firmware: ____________________________
 
 ## 1. Flash
 
-- [ ] Regulator output disconnected from the `5V` pin, USB-C connected.
+- [ ] Regulator and diode not fitted yet; DEV-2 powered from USB-C, 12 V on the jack for the fans only.
 - [ ] `_venv/bin/esphome run cr-box.yaml` flashes successfully.
 - [ ] Flash size in the boot log matches `flash_size: 8MB` (older units shipped with 4 MB; fix the config if not).
   - Reported flash size: ________
-- [ ] Unplug USB before reconnecting the regulator to `5V`. Never have both powered.
+- [ ] After testing: fit regulator + diode, unplug USB for good, run on 12 V alone.
 
 ## 2. Checks
 
@@ -21,7 +21,7 @@ Record pass/fail and notes in the table.
 | # | Check | Pass / Fail | Notes |
 |---|-------|-------------|-------|
 | 1 | Both fans (and "Fans Detected" = 2) appear in HA | | |
-| 2 | Fan 2 RPM (internal pull-up) is as steady as fan 1: smoothed values within +/-20 RPM at a fixed duty | | |
+| 2 | Fan 2 RPM is as steady as fan 1: smoothed values within +/-20 RPM at a fixed duty | | |
 | 3 | Calibration ranks the faster fan first (Fan N Rank sensors) | | |
 | 4 | At 40 % the follower settles 75 +/- 15 RPM below the leader within 60 s, with no audible hunting | | |
 | 5 | Setting Gap = 150 makes the follower retarget to about 150 RPM below the leader | | |

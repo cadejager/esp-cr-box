@@ -43,36 +43,39 @@ ota:
   - platform: esphome
     password: !secret ota_password
 
-# PWM to fans 1-4 (4-wire fan PWM, 25 kHz, open-drain style so inverted).
+# PWM to fans 1-4 (4-wire fan PWM, 25 kHz), GPIO wired straight to fan pin 4.
+# Pins follow docs/protoboard-layout.md.
 output:
   - platform: ledc
     id: fan1_pwm
-    pin: GPIO18
-    frequency: 25000Hz
-    inverted: true
-  - platform: ledc
-    id: fan2_pwm
     pin: GPIO19
     frequency: 25000Hz
-    inverted: true
+    inverted: false
   - platform: ledc
-    id: fan3_pwm
-    pin: GPIO20
-    frequency: 25000Hz
-    inverted: true
-  - platform: ledc
-    id: fan4_pwm
+    id: fan2_pwm
     pin: GPIO21
     frequency: 25000Hz
-    inverted: true
+    inverted: false
+  - platform: ledc
+    id: fan3_pwm
+    pin: GPIO6
+    frequency: 25000Hz
+    inverted: false
+  - platform: ledc
+    id: fan4_pwm
+    pin: GPIO2
+    frequency: 25000Hz
+    inverted: false
 
 sensor:
   # Tach: 2 pulses per revolution, so RPM = pulses/min x 0.5.
+  # Each tach has an external 10k pull-up to 3V3; the internal pull-up stays on
+  # only so an unpopulated channel reads 0 instead of floating.
   - platform: pulse_meter
     id: fan1_rpm
     name: "Fan 1 RPM"
     pin:
-      number: GPIO22
+      number: GPIO18
       mode:
         input: true
         pullup: true
@@ -87,7 +90,7 @@ sensor:
     id: fan2_rpm
     name: "Fan 2 RPM"
     pin:
-      number: GPIO23
+      number: GPIO20
       mode:
         input: true
         pullup: true
@@ -102,7 +105,7 @@ sensor:
     id: fan3_rpm
     name: "Fan 3 RPM"
     pin:
-      number: GPIO2
+      number: GPIO22
       mode:
         input: true
         pullup: true
@@ -117,7 +120,7 @@ sensor:
     id: fan4_rpm
     name: "Fan 4 RPM"
     pin:
-      number: GPIO6
+      number: GPIO23
       mode:
         input: true
         pullup: true

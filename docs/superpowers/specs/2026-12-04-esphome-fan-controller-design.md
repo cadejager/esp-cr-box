@@ -63,12 +63,14 @@ free for future use.
 
 ### Pin assignment
 
-| Fan | PWM (via 2N3904) | Tach |
-|-----|------------------|------|
-| 1   | GPIO18           | GPIO22 |
-| 2   | GPIO19           | GPIO23 |
-| 3   | GPIO20           | GPIO2  |
-| 4   | GPIO21           | GPIO6  |
+Revised 2026-12-04 for the protoboard layout (docs/protoboard-layout.md):
+
+| Fan | PWM (direct) | Tach |
+|-----|--------------|------|
+| 1   | GPIO19       | GPIO18 |
+| 2   | GPIO21       | GPIO20 |
+| 3   | GPIO6        | GPIO22 |
+| 4   | GPIO2        | GPIO23 |
 
 ### Fans
 
@@ -81,8 +83,8 @@ them, which the user wants. If they stop at an awkward duty (e.g. below
 
 ### Parts on hand (DigiKey order)
 
-- 3× 2N3904 NPN transistors
-- 3× 10kΩ ¼W resistors
+- 3× 2N3904 NPN transistors (not used: see Wiring)
+- 3× 10kΩ ¼W resistors (+ buy 1 more, and a 1N5817 Schottky diode)
 - 2× Recom R-78E5.0-0.5 (12V→5V, 500mA switching regulator)
 - 2× XP Power VEL24US120 12V 24W (2A) wall adapter
 - 2× SparkFun barrel-jack breadboard adapters
@@ -91,27 +93,22 @@ them, which the user wants. If they stop at an awkward duty (e.g. below
 ### Wiring
 
 - **Power:** 12V adapter → fan header pin 2 (+12V) for every fan, and →
-  R-78E5.0 input. R-78E5.0 output → DEV-2 `5V` pin; common ground
-  everywhere. **Never have USB-C and the 5V pin powered at the same
-  time** (Apollo's warning). During USB flashing, disconnect the
-  regulator output from the 5V pin. After the first flash, update over
-  Wi-Fi (OTA) so USB isn't needed.
-- **PWM (per fan):** GPIO → 10kΩ → 2N3904 base; emitter → GND;
-  collector → fan header pin 4 (PWM). Open-collector: the fan's own
-  internal pull-up sets the high level, so the ESP never sees the fan's
-  5V. The transistor inverts, so the ESPHome output uses
-  `inverted: true`. Useful side effect: while the ESP is booting or
-  unpowered the transistor is off, the PWM line floats high, and the fans
-  run at full speed (fail-safe on). **Accepted by the user:** a brief
-  (~1 s) full-duty burst on every reboot until ESPHome takes over the
-  outputs. Set the PWM outputs as early in boot as possible to keep it
-  short. No extra base pull-up resistor.
+  R-78E5.0 input. R-78E5.0 output → 1N5817 Schottky → DEV-2 `5V` pin;
+  common ground everywhere. The DEV-2 is soldered straight to the
+  protoboard, so USB and the 5V pin are permanently joined. Regulator and
+  diode are fitted last, after testing on USB power; after that USB is
+  never plugged in and updates go over Wi-Fi (OTA).
+- **PWM (per fan):** GPIO wired directly to fan header pin 4 (user
+  decision, 2026-12-04: no transistor; the fan's internal pull-up may be
+  5V, slightly outside the ESP's ratings, accepted with a spare DEV-2 on
+  hand). `inverted: false`. While the ESP boots, the pin floats and the
+  fan's pull-up runs it at full speed: a brief (~1 s) burst on every
+  reboot, accepted.
 - **Tach (per fan):** fan header pin 3 → GPIO, with a 10kΩ pull-up to
   3.3V. Fan tach is open-collector, 2 pulses per revolution.
-- **Resistor shortfall for 2 fans:** 2 base resistors + 2 pull-ups = 4,
-  and only 3 are on hand. Fan 2's tach uses the ESP's internal pull-up
-  for now; verify its readings match fan 1's quality during bring-up.
-  Buy more 10kΩ before going to 4 fans (4 transistors, 8 resistors total).
+- **Pull-ups:** every fan gets its own external 10kΩ tach pull-up
+  (4 total, identical channels). The ESP's internal pull-up is enabled
+  too, only so an empty channel reads 0 rather than floating.
 - 12V 2A is enough for 4 typical 120/140mm fans. 500mA at 5V is enough
   for the DEV-2 including Wi-Fi.
 
@@ -146,7 +143,7 @@ stopped/absent fan reads 0.
 
 ### PWM
 
-25 kHz (Intel 4-wire fan spec) via `ledc`, `inverted: true`.
+25 kHz (Intel 4-wire fan spec) via `ledc`, `inverted: false` (direct drive).
 
 ### Fan detection and ranking
 
@@ -259,7 +256,6 @@ one 2.4 GHz radio, so Wi-Fi and Thread are not configured together.
 ## Builder's calls (flagged for the user)
 
 - Pin assignment above.
-- Fan 2 tach uses the internal pull-up until more resistors arrive.
 - Channels not in the ranking run at the HA percentage (so a fan
   plugged in later doesn't blast at full speed).
 - BT button long press = 5 s.
