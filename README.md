@@ -86,8 +86,9 @@ with that key. The first flash is over USB; later `esphome run` uses OTA.
 - Configuration: **Gap** (RPM, 50-300, default 75), **Gap increase** (RPM, 0-100,
   default 25), **Recalibrate** (a 5 s press of the BT button does the same), and
   **Status LED** (default off). Gaps are tunable live and restored after reboot.
-- Diagnostic: **Fan 1-4 Rank**, **Fan 1-4 PWM** (the duty actually sent, to spot
-  oscillation; only updates while Fan Diagnostics is on), **Fans Detected**, WiFi Signal, Uptime, ESPHome Version.
+- Diagnostic: **Fan 1-4 Rank**, **Fans Detected**, WiFi Signal, Uptime and
+  ESPHome Version. (**Fan 1-4 PWM**, the duty actually sent, is gated by Fan
+  Diagnostics as above; use it to spot oscillation.)
 
 Status LED: problems always show, whatever the switch says: pulsing blue while
 calibrating, amber when Wi-Fi or the HA API is down, red when no fans are found.
