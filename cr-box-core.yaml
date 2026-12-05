@@ -4,6 +4,8 @@ substitutions:
   version: "1.0.0"
   # Overridden with `-s cr_fans_source components` for local/CI builds.
   cr_fans_source: github://cadejager/esp-cr-box@main
+  # Log level at boot. Bench builds pass `-s log_initial_level DEBUG`.
+  log_initial_level: INFO
 
 esphome:
   on_boot:
@@ -38,7 +40,12 @@ external_components:
 packages:
   network: !include packages/network-wifi.yaml
 
+# DEBUG is compiled in (the 5 s per-fan duty/RPM line) but the device starts at
+# ${log_initial_level} (INFO by default). Flip the "Log Level" select in HA to DEBUG when testing; it resets to INFO
+# on reboot.
 logger:
+  level: DEBUG
+  initial_level: ${log_initial_level}
 
 safe_mode:
 
@@ -280,6 +287,10 @@ light:
     chipset: WS2812
     channel_colors: GRB
     default_transition_length: 0s
+
+select:
+  - platform: logger
+    name: "Log Level"
 
 switch:
   # Gates the per-fan RPM and PWM reports to Home Assistant (the controller

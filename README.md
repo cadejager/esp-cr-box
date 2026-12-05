@@ -125,6 +125,9 @@ over USB.
 - Configuration: **Gap** (RPM, 50-300, default 75), **Gap increase** (RPM, 0-100,
   default 25), **Recalibrate** (a 5 s press of the BT button does the same), and
   **Status LED** (default off). Gaps are tunable live and restored after reboot.
+  **Log Level** starts at INFO after every boot; set it to DEBUG to get a line
+  every 5 s with each fan's duty and RPM (view it under **Logs** for the device
+  in the ESPHome add-on).
 - Diagnostic: **Fan 1-4 Rank**, **Fans Detected**, WiFi Signal, Uptime and
   ESPHome Version.
 
@@ -132,11 +135,6 @@ Status LED: problems always show, whatever the switch says: pulsing blue while
 calibrating, amber when Wi-Fi or the HA API is down, red when no fans are found.
 With nothing wrong it is solid green if the **Status LED** switch is on, off if
 it is off. With the switch on it also shows a red-green-blue check at boot.
-
-### Before final release
-
-Consider dropping the 5 s DEBUG duty/RPM log line in `cr_fans.cpp` (or setting
-`logger: level: INFO`).
 
 ## Host tests
 

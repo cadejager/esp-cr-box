@@ -51,7 +51,8 @@ uv venv _venv && uv pip install --python _venv esphome==2026.11.2   # first time
 cmake -S tests -B build/tests && cmake --build build/tests && ctest --test-dir build/tests --output-on-failure
 _venv/bin/esphome -s cr_fans_source components config cr-box.yaml     # validate YAML
 _venv/bin/esphome -s cr_fans_source components compile cr-box.yaml
-_venv/bin/esphome -s cr_fans_source components upload cr-box.yaml --device /dev/ttyACM0
+_venv/bin/esphome -s cr_fans_source components -s log_initial_level DEBUG compile cr-box.yaml   # bench build: boots at DEBUG
+_venv/bin/esphome -s cr_fans_source components upload cr-box.yaml --device /dev/ttyACM0   # flashes the last build; doesn't compile
 PYTHONUNBUFFERED=1 timeout 60 _venv/bin/esphome -s cr_fans_source components logs cr-box.yaml --device /dev/ttyACM0 > _logs.log 2>&1
 ```
 
@@ -87,7 +88,7 @@ and, if the board is attached, flash it and read the log.
   the owner's old local copy may exist); never read flash to recover credentials.
 - **Read logs into a file.** Piped `esphome logs` output gets lost under
   `timeout` unless you set `PYTHONUNBUFFERED=1` and redirect to a file. Then grep
-  `cr_fans`. A DEBUG line every 5 s shows each fan's duty and RPM.
+  `cr_fans`. A DEBUG line every 5 s shows each fan's duty and RPM (the bench build above boots at DEBUG; release builds boot at INFO).
 - If the serial port is missing, the board may be in a USB reconnect loop;
   retry when `/dev/ttyACM0` reappears.
 - USB flashing is fine as long as the 12 V supply is **disconnected** while USB is
@@ -138,7 +139,11 @@ and, if the board is attached, flash it and read the log.
   `@main` to the PR branch in the `packages:` URL (this only moves the YAML) and
   ALSO adds `cr_fans_source: github://cadejager/esp-cr-box@<branch>` under
   `substitutions:` (the `cr_fans` C++ otherwise still comes from `@main`). Then
-  install and report back. After merge, remove both changes.
+  install, set **Log Level** to DEBUG in HA, and send the device's logs from
+  the add-on's **Logs** view (grep `cr_fans`). After merge, remove both changes.
+- The device boots at log level INFO (`initial_level`); DEBUG is compiled in.
+  For bench flashes over USB compile with `-s log_initial_level DEBUG` (then
+  `upload`) so the 5 s `cr_fans` line shows in `esphome logs`.
 
 ## Hardware facts that constrain code
 
@@ -168,7 +173,6 @@ and, if the board is attached, flash it and read the log.
   fetch). This only works for PRs from branches in this repo, not forks.
 - Don't add `update: http_request` or `ota: http_request`; updates come from the
   ESPHome add-on only. No beta channel either.
-- Before a final release, apply the README's "Before final release" checklist.
 
 ## Git workflow
 
