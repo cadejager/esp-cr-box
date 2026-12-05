@@ -192,8 +192,11 @@ stopped/absent fan reads 0.
   starts from duty `P` (not its old duty), so big jumps converge sooner.
 - **Can't reach target:** if a follower is at 0% duty and still above
   target (fan floor), or at 100% and below target, it just stays there.
-  No error. Matching speeds at the very low end is accepted. If the
-  leader is stopped (0 RPM), followers go to 0% duty.
+  No error. Matching speeds at the very low end is accepted. At
+  `P` = 0 all fans go to 0% duty. A stopped or missing leader (0 RPM) at
+  `P` > 0 hands the lead to the next spinning fan, which runs at `P`
+  (same as the missing-fan rule); a ranked fan whose tach reads below the
+  presence threshold is held at no more than `P`.
 
 ### HA entities
 

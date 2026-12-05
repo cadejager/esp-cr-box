@@ -78,6 +78,7 @@ void CrFans::loop() {
   logic::Ranking to_save;
   if (supervisor_.take_ranking_to_save(&to_save)) {
     pref_.save(&to_save);
+    global_preferences->sync();
     ESP_LOGI(TAG, "Saved new ranking");
   }
 
@@ -97,23 +98,32 @@ void CrFans::write_duties_() {
 
 void CrFans::publish_ranking_() {
   const logic::Ranking &r = supervisor_.ranking();
-  if (ranking_published_ && same_ranking(r, published_ranking_))
-    return;
-  ranking_published_ = true;
-  published_ranking_ = r;
-  log_ranking_("Ranking");
-
-  for (uint8_t i = 0; i < channel_count_; i++) {
-    if (channels_[i].rank == nullptr)
-      continue;
-    float rank = NAN;
-    for (uint8_t k = 0; k < r.count && k < logic::kMaxFans; k++)
-      if (r.order[k] == i)
-        rank = static_cast<float>(k + 1);
-    channels_[i].rank->publish_state(rank);
+  if (!ranking_published_ || !same_ranking(r, published_ranking_)) {
+    ranking_published_ = true;
+    published_ranking_ = r;
+    log_ranking_("Ranking");
   }
-  if (fans_detected_sensor_ != nullptr)
-    fans_detected_sensor_->publish_state(r.count);
+
+  // Rank is unavailable (NaN) for a channel that is not ranked or is not spinning now.
+  uint8_t detected = 0;
+  for (uint8_t i = 0; i < channel_count_; i++) {
+    Channel &c = channels_[i];
+    uint8_t rank = 0;  // 0 = unavailable
+    if (c.last_rpm >= supervisor_.presence_rpm())
+      for (uint8_t k = 0; k < r.count && k < logic::kMaxFans; k++)
+        if (r.order[k] == i)
+          rank = k + 1;
+    if (rank != 0)
+      detected++;
+    if (c.rank != nullptr && rank != c.published_rank) {
+      c.published_rank = rank;
+      c.rank->publish_state(rank != 0 ? static_cast<float>(rank) : NAN);
+    }
+  }
+  if (fans_detected_sensor_ != nullptr && detected != published_detected_) {
+    published_detected_ = detected;
+    fans_detected_sensor_->publish_state(detected);
+  }
 }
 
 void CrFans::log_ranking_(const char *prefix) const {

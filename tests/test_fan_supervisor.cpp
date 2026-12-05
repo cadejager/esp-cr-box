@@ -115,3 +115,19 @@ TEST(set_percent_while_running_resets_followers) {
   CHECK_NEAR(s.duties()[0], 60, 1e-3);
   CHECK_NEAR(s.duties()[1], 60, 1e-3);
 }
+TEST(set_same_percent_while_running_keeps_followers) {
+  Supervisor s = running_with({1, 0}, 50);
+  run(s, 20000, 22100, {800, 1000, 0, 0});
+  const float before = s.duties()[0];
+  CHECK(before > 50);
+  s.set_percent(50);
+  CHECK_NEAR(s.duties()[0], before, 1e-6);
+}
+TEST(silent_follower_never_exceeds_percent) {
+  Supervisor s = running_with({1, 0}, 50);
+  for (uint32_t t = 20000; t <= 80000; t += 100) {
+    s.update(t, {0, 1000, 0, 0});                // fan 0 tach reads 0, leader spinning
+    CHECK(s.duties()[0] <= 50.0f + 1e-3f);
+  }
+  CHECK_NEAR(s.duties()[1], 50, 1e-3);
+}

@@ -36,6 +36,7 @@ class Supervisor {
   void update(uint32_t now_ms, const RpmArray &rpm);
 
   const DutyArray &duties() const { return duties_; }
+  float presence_rpm() const { return timing_.presence_rpm; }
   State state() const { return state_; }
   const Ranking &ranking() const { return ranking_; }
   // True exactly once after a calibration that found at least one fan.

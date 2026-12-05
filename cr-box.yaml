@@ -2,16 +2,21 @@ esphome:
   name: cr-box
   friendly_name: CR-Box
   on_boot:
-    # Boot sequence: red, green, blue (~0.6 s each), then off.
+    # Boot sequence: red, green, blue (~0.6 s each), then off. Skipped when the
+    # "Status LED" switch is off; boot_done is set either way.
     - priority: -100
       then:
-        - light.turn_on: {id: status_led, red: 100%, green: 0%, blue: 0%, brightness: 40%}
-        - delay: 0.6s
-        - light.turn_on: {id: status_led, red: 0%, green: 100%, blue: 0%, brightness: 40%}
-        - delay: 0.6s
-        - light.turn_on: {id: status_led, red: 0%, green: 0%, blue: 100%, brightness: 40%}
-        - delay: 0.6s
-        - light.turn_off: status_led
+        - if:
+            condition:
+              switch.is_on: status_led_enabled
+            then:
+              - light.turn_on: {id: status_led, red: 100%, green: 0%, blue: 0%, brightness: 40%}
+              - delay: 0.6s
+              - light.turn_on: {id: status_led, red: 0%, green: 100%, blue: 0%, brightness: 40%}
+              - delay: 0.6s
+              - light.turn_on: {id: status_led, red: 0%, green: 0%, blue: 100%, brightness: 40%}
+              - delay: 0.6s
+              - light.turn_off: status_led
         - lambda: id(boot_done) = true;
 
 esp32:
@@ -77,9 +82,7 @@ sensor:
     accuracy_decimals: 0
     filters:
       - multiply: 0.5
-      - sliding_window_moving_average:
-          window_size: 4
-          send_every: 1
+      - throttle_average: 1s
   - platform: pulse_meter
     id: fan2_rpm
     name: "Fan 2 RPM"
@@ -94,9 +97,7 @@ sensor:
     accuracy_decimals: 0
     filters:
       - multiply: 0.5
-      - sliding_window_moving_average:
-          window_size: 4
-          send_every: 1
+      - throttle_average: 1s
   - platform: pulse_meter
     id: fan3_rpm
     name: "Fan 3 RPM"
@@ -111,9 +112,7 @@ sensor:
     accuracy_decimals: 0
     filters:
       - multiply: 0.5
-      - sliding_window_moving_average:
-          window_size: 4
-          send_every: 1
+      - throttle_average: 1s
   - platform: pulse_meter
     id: fan4_rpm
     name: "Fan 4 RPM"
@@ -128,9 +127,7 @@ sensor:
     accuracy_decimals: 0
     filters:
       - multiply: 0.5
-      - sliding_window_moving_average:
-          window_size: 4
-          send_every: 1
+      - throttle_average: 1s
   - platform: uptime
     name: "Uptime"
     entity_category: diagnostic
@@ -266,6 +263,7 @@ binary_sensor:
     id: bt_button
     pin:
       number: GPIO9
+      ignore_strapping_warning: true  # the board's own boot button
       inverted: true
       mode:
         input: true

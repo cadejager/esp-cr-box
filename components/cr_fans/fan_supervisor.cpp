@@ -1,5 +1,7 @@
 #include "fan_supervisor.h"
 
+#include <algorithm>
+
 namespace cr_fans {
 namespace logic {
 
@@ -21,6 +23,8 @@ void Supervisor::begin(uint32_t now_ms, std::optional<Ranking> saved) {
 }
 
 void Supervisor::set_percent(float pct) {
+  if (pct == percent_)
+    return;  // re-sent identical value: keep followers where they are
   percent_ = pct;
   if (state_ != State::Calibrating)
     set_all_duties(percent_);
@@ -111,8 +115,10 @@ void Supervisor::update_running(uint32_t now_ms, const RpmArray &rpm) {
     in_ranking[ch] = true;
     if (!have_ref)
       duties_[ch] = percent_;
-    else
+    else if (rpm[ch] >= timing_.presence_rpm)
       duties_[ch] = follower_step(duties_[ch], rpm[ch], ref - gap_at(pos, gaps_), tuning_);
+    else
+      duties_[ch] = std::min(duties_[ch], percent_);  // silent tach: hold, never above P
     if (rpm[ch] >= timing_.presence_rpm) {
       ref = rpm[ch];
       have_ref = true;

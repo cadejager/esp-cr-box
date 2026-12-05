@@ -40,6 +40,7 @@ class CrFans : public Component {
     sensor::Sensor *rank{nullptr};
     float last_rpm{0.0f};
     float written_duty{-1.0f};  // percent; -1 forces the first write
+    int16_t published_rank{-1};  // 0 = unavailable; -1 forces the first publish
   };
 
   void write_duties_();
@@ -56,6 +57,7 @@ class CrFans : public Component {
   logic::State last_state_{logic::State::Booting};
   logic::Ranking published_ranking_{};
   bool ranking_published_{false};
+  int16_t published_detected_{-1};
 };
 
 }  // namespace cr_fans
