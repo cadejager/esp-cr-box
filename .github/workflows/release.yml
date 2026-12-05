@@ -5,10 +5,7 @@ on:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: write
-  pages: write
-  id-token: write
+permissions: {}
 
 concurrency:
   group: pages
@@ -18,11 +15,15 @@ env:
   ESPHOME_VERSION: "2026.11.2"
 
 jobs:
-  release:
+  build:
+    # Only main may release; a dispatch from another branch never runs.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      should_run: ${{ steps.ver.outputs.should_run }}
     steps:
       # actions/checkout cannot clone this repo (sha256 object format), so
       # fetch by hand, as in ci.yml.
@@ -44,39 +45,37 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Read version and check tag
+      - name: Read version and check for an existing release
         id: ver
         env:
           EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
           VERSION=$(python3 -c "import sys; sys.path.insert(0,'scripts'); from check_version_bump import read_version; print(read_version(open('cr-box-core.yaml').read()))")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
-            echo "tag_exists=true" >> "$GITHUB_OUTPUT"
-            echo "Tag v$VERSION already exists"
+          if gh release view "v$VERSION" --repo "$REPO" >/dev/null 2>&1; then
+            echo "Release v$VERSION already exists"
             if [ "$EVENT" = "push" ]; then
-              echo "build=false" >> "$GITHUB_OUTPUT"
-              echo "Push event: nothing to release."
+              echo "should_run=false" >> "$GITHUB_OUTPUT"
               exit 0
             fi
-          else
-            echo "tag_exists=false" >> "$GITHUB_OUTPUT"
           fi
-          echo "build=true" >> "$GITHUB_OUTPUT"
+          echo "should_run=true" >> "$GITHUB_OUTPUT"
 
       - name: Host tests
-        if: steps.ver.outputs.build == 'true'
+        if: steps.ver.outputs.should_run == 'true'
         run: |
           cmake -S tests -B build/tests
           cmake --build build/tests
           ctest --test-dir build/tests --output-on-failure
 
       - name: Install ESPHome
-        if: steps.ver.outputs.build == 'true'
+        if: steps.ver.outputs.should_run == 'true'
         run: pip install esphome==${{ env.ESPHOME_VERSION }}
 
       - uses: actions/cache@v4
-        if: steps.ver.outputs.build == 'true'
+        if: steps.ver.outputs.should_run == 'true'
         with:
           path: |
             ~/.platformio
@@ -86,33 +85,79 @@ jobs:
             esphome-${{ env.ESPHOME_VERSION }}-
 
       - name: Build images and assemble site
-        if: steps.ver.outputs.build == 'true'
+        if: steps.ver.outputs.should_run == 'true'
         run: scripts/build_release.sh
 
-      - uses: actions/configure-pages@v5
-        if: steps.ver.outputs.build == 'true'
-
       - uses: actions/upload-pages-artifact@v3
-        if: steps.ver.outputs.build == 'true'
+        if: steps.ver.outputs.should_run == 'true'
         with:
           path: site
 
+      - uses: actions/upload-artifact@v4
+        if: steps.ver.outputs.should_run == 'true'
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.should_run == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy to Pages
         id: deployment
-        if: steps.ver.outputs.build == 'true'
         uses: actions/deploy-pages@v4
 
-      - name: Tag and create release
-        if: steps.ver.outputs.build == 'true' && steps.ver.outputs.tag_exists == 'false'
+  release:
+    needs: [build, deploy]
+    if: needs.build.outputs.should_run == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # actions/checkout cannot clone this repo (sha256 object format), so
+      # fetch by hand, as in ci.yml.
+      - name: Checkout
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.ver.outputs.version }}
           REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "v$VERSION" -m "v$VERSION"
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/$REPO.git"
           auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
           echo "::add-mask::$auth"
-          git -c "http.extraheader=Authorization: Basic $auth" push origin "refs/tags/v$VERSION"
-          gh release create "v$VERSION" dist/* --repo "$REPO" --title "v$VERSION" --generate-notes
+          git -c "http.extraheader=Authorization: Basic $auth" fetch --prune origin \
+            '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*'
+          git checkout -B release "$SHA"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+      # Idempotent: a re-run after a partial failure finishes what is missing.
+      - name: Tag and create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          REPO: ${{ github.repository }}
+        run: |
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          if ! git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "v$VERSION" -m "v$VERSION"
+            git -c "http.extraheader=Authorization: Basic $auth" push origin "refs/tags/v$VERSION"
+          fi
+          if ! gh release view "v$VERSION" --repo "$REPO" >/dev/null 2>&1; then
+            gh release create "v$VERSION" dist/* --repo "$REPO" --title "v$VERSION" --generate-notes
+          fi
