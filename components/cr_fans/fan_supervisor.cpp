@@ -7,8 +7,6 @@ namespace logic {
 
 Supervisor::Supervisor(Timing timing, StepTuning tuning) : timing_(timing), tuning_(tuning) {}
 
-void Supervisor::set_all_duties(float v) { duties_.fill(v); }
-
 float Supervisor::run_duty(int ch) const { return map_percent(percent_, ranking_.min_duty[ch]); }
 
 float Supervisor::floor_duty(int ch) const { return percent_ > 0.0f ? ranking_.min_duty[ch] : 0.0f; }
@@ -16,6 +14,12 @@ float Supervisor::floor_duty(int ch) const { return percent_ > 0.0f ? ranking_.m
 void Supervisor::set_run_duties() {
   for (int i = 0; i < kMaxFans; i++)
     duties_[i] = run_duty(i);
+}
+
+void Supervisor::set_search_duties() {
+  for (int i = 0; i < kMaxFans; i++)
+    if (search_pending_ & (1u << i))
+      duties_[i] = search_duty_;
 }
 
 void Supervisor::begin(uint32_t now_ms, std::optional<Ranking> saved) {
@@ -46,7 +50,7 @@ void Supervisor::start_calibration(uint32_t now_ms) {
   phase_start_ms_ = now_ms;
   sum_.fill(0.0f);
   samples_ = 0;
-  set_all_duties(100.0f);
+  duties_.fill(100.0f);
 }
 
 void Supervisor::request_calibration(uint32_t now_ms) {
@@ -112,7 +116,7 @@ void Supervisor::update_calibrating(uint32_t now_ms, const RpmArray &rpm) {
       }
       cal_phase_ = CalPhase::Stop;
       phase_start_ms_ = now_ms;
-      set_all_duties(0.0f);
+      duties_.fill(0.0f);
       return;
     }
     case CalPhase::Stop: {
@@ -134,9 +138,7 @@ void Supervisor::update_calibrating(uint32_t now_ms, const RpmArray &rpm) {
       fallback_mask_ |= turning & static_cast<uint8_t>(~fast);
       search_pending_ = ranking_.mask & static_cast<uint8_t>(~turning);
       search_duty_ = 1.0f;
-      for (int i = 0; i < kMaxFans; i++)
-        if (search_pending_ & (1u << i))
-          duties_[i] = search_duty_;
+      set_search_duties();
       cal_phase_ = CalPhase::Search;
       phase_start_ms_ = now_ms;
       if (search_pending_ == 0)
@@ -163,9 +165,7 @@ void Supervisor::update_calibrating(uint32_t now_ms, const RpmArray &rpm) {
         return;
       }
       search_duty_ += 1.0f;
-      for (int i = 0; i < kMaxFans; i++)
-        if (search_pending_ & (1u << i))
-          duties_[i] = search_duty_;
+      set_search_duties();
       return;
     }
   }
@@ -204,15 +204,16 @@ void Supervisor::update_running(uint32_t now_ms, const RpmArray &rpm) {
     if (ch >= kMaxFans)
       continue;
     in_ranking[ch] = true;
+    const bool spinning = rpm[ch] >= timing_.spin_rpm;
     if (!have_ref)
       duties_[ch] = run_duty(ch);
-    else if (rpm[ch] >= timing_.spin_rpm)
+    else if (spinning)
       duties_[ch] = follower_step(duties_[ch], rpm[ch], ref - gap_at(pos, gaps_), tuning_);
     else
       duties_[ch] = std::min(duties_[ch], run_duty(ch));  // silent tach: hold, never above P
     // While on, never below the fan's minimum, even if that breaks the gap.
     duties_[ch] = std::max(duties_[ch], floor_duty(ch));
-    if (rpm[ch] >= timing_.spin_rpm) {
+    if (spinning) {
       ref = rpm[ch];
       have_ref = true;
       pos++;

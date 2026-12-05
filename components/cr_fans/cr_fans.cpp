@@ -191,11 +191,12 @@ void CrFans::set_percent(float pct) {
 }
 
 void CrFans::set_gaps(float base, float increase) {
+  logic::Gaps gaps = supervisor_.gaps();
   if (!std::isnan(base))
-    gaps_.base = base;
+    gaps.base = base;
   if (!std::isnan(increase))
-    gaps_.increase = increase;
-  supervisor_.set_gaps(gaps_);
+    gaps.increase = increase;
+  supervisor_.set_gaps(gaps);
 }
 
 void CrFans::recalibrate() {
@@ -206,7 +207,8 @@ void CrFans::recalibrate() {
 void CrFans::dump_config() {
   ESP_LOGCONFIG(TAG, "CR fans:");
   ESP_LOGCONFIG(TAG, "  Channels: %u", static_cast<unsigned>(channel_count_));
-  ESP_LOGCONFIG(TAG, "  Gap: %.0f RPM, increase: %.0f RPM", gaps_.base, gaps_.increase);
+  const logic::Gaps &gaps = supervisor_.gaps();
+  ESP_LOGCONFIG(TAG, "  Gap: %.0f RPM, increase: %.0f RPM", gaps.base, gaps.increase);
   ESP_LOGCONFIG(TAG, "  State: %s", state_name(supervisor_.state()));
   for (uint8_t i = 0; i < channel_count_; i++) {
     LOG_SENSOR("  ", "Rank", channels_[i].rank);

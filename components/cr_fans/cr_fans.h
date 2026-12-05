@@ -59,7 +59,6 @@ class CrFans : public Component {
   uint32_t last_fan_rpm_ms_{0};
 
   logic::Supervisor supervisor_;
-  logic::Gaps gaps_;
   ESPPreferenceObject pref_;
   logic::State last_state_{logic::State::Booting};
   uint32_t last_status_log_ms_{0};

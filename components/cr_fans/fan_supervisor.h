@@ -42,11 +42,11 @@ class Supervisor {
   void begin(uint32_t now_ms, std::optional<Ranking> saved);
   void set_percent(float pct);
   void set_gaps(Gaps g) { gaps_ = g; }
+  const Gaps &gaps() const { return gaps_; }
   void request_calibration(uint32_t now_ms);  // no-op while Calibrating
   void update(uint32_t now_ms, const RpmArray &rpm);
 
   const DutyArray &duties() const { return duties_; }
-  float presence_rpm() const { return timing_.presence_rpm; }
   float spin_rpm() const { return timing_.spin_rpm; }
   // Channels whose minimum the last calibration could not measure (coasting at the
   // stop timeout, or never started by the cap). They got a fallback minimum: the
@@ -60,10 +60,10 @@ class Supervisor {
  private:
   enum class CalPhase : uint8_t { Rank, Stop, Search };
 
-  void set_all_duties(float v);
   void set_run_duties();           // every channel to map_percent(percent_, its minimum)
   float run_duty(int ch) const;
   float floor_duty(int ch) const;  // lowest duty allowed while running
+  void set_search_duties();        // every channel still searching to search_duty_
   void finish_calibration(uint32_t now_ms);
   void start_calibration(uint32_t now_ms);
   void update_booting(uint32_t now_ms, const RpmArray &rpm);
