@@ -1,7 +1,7 @@
 substitutions:
   name: cr-box
   friendly_name: CR-Box
-  version: "1.0.0"
+  version: "1.1.0"
   # Overridden with `-s cr_fans_source components` for local/CI builds.
   cr_fans_source: github://cadejager/esp-cr-box@main
   # Log level at boot. Bench builds pass `-s log_initial_level DEBUG`.
@@ -37,8 +37,8 @@ external_components:
     components: [cr_fans]
     refresh: 0s
 
-packages:
-  network: !include packages/network-wifi.yaml
+# Networking is not included here: each image picks its own package
+# (packages/network-wifi.yaml or packages/network-thread.yaml).
 
 # DEBUG is compiled in (the 5 s per-fan duty/RPM line) but the device starts at
 # ${log_initial_level} (INFO by default). Flip the "Log Level" select in HA to DEBUG when testing; it resets to INFO

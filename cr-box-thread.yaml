@@ -1,0 +1,15 @@
+# Thread image. Not built by the web installer: it needs your Thread dataset,
+# which only the ESPHome add-on has (see packages/network-thread.yaml).
+# Switch an adopted box to it from the add-on; see "Switching to Thread" in the
+# README.
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+  name_add_mac_suffix: true
+  project:
+    name: cadejager.cr-box
+    version: ${version}
+
+packages:
+  core: !include cr-box-core.yaml
+  network: !include packages/network-thread.yaml

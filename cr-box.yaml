@@ -12,3 +12,4 @@ dashboard_import:
 
 packages:
   core: !include cr-box-core.yaml
+  network: !include packages/network-wifi.yaml
