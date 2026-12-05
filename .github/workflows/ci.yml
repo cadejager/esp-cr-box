@@ -1,0 +1,57 @@
+name: CI
+
+on: pull_request
+
+permissions:
+  contents: read
+
+env:
+  ESPHOME_VERSION: "2026.11.2"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Script tests
+        run: python3 -m unittest scripts/test_check_version_bump.py
+
+      - name: Version bump check
+        run: python3 scripts/check_version_bump.py origin/${{ github.base_ref }}
+
+      - name: Host tests
+        run: |
+          cmake -S tests -B build/tests
+          cmake --build build/tests
+          ctest --test-dir build/tests --output-on-failure
+
+      - name: Install ESPHome
+        run: pip install esphome==${{ env.ESPHOME_VERSION }}
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            .esphome
+          key: esphome-${{ env.ESPHOME_VERSION }}-${{ hashFiles('cr-box-core.yaml') }}
+          restore-keys: |
+            esphome-${{ env.ESPHOME_VERSION }}-
+
+      - name: Validate configs
+        run: |
+          for f in cr-box.yaml cr-box-factory.yaml; do
+            esphome -s cr_fans_source components config $f
+          done
+
+      - name: Compile
+        run: |
+          for f in cr-box.yaml cr-box-factory.yaml; do
+            esphome -s cr_fans_source components compile $f
+          done
