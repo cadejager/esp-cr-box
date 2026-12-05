@@ -3,3 +3,5 @@ secrets.yaml
 build/
 _*
 !__init__.py
+dist/
+site/

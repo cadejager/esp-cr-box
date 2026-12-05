@@ -1,0 +1,118 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  ESPHOME_VERSION: "2026.11.2"
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      # actions/checkout cannot clone this repo (sha256 object format), so
+      # fetch by hand, as in ci.yml.
+      - name: Checkout
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/$REPO.git"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git -c "http.extraheader=Authorization: Basic $auth" fetch --prune origin \
+            '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*'
+          git checkout -B release "$SHA"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Read version and check tag
+        id: ver
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          VERSION=$(python3 -c "import sys; sys.path.insert(0,'scripts'); from check_version_bump import read_version; print(read_version(open('cr-box-core.yaml').read()))")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+            echo "tag_exists=true" >> "$GITHUB_OUTPUT"
+            echo "Tag v$VERSION already exists"
+            if [ "$EVENT" = "push" ]; then
+              echo "build=false" >> "$GITHUB_OUTPUT"
+              echo "Push event: nothing to release."
+              exit 0
+            fi
+          else
+            echo "tag_exists=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "build=true" >> "$GITHUB_OUTPUT"
+
+      - name: Host tests
+        if: steps.ver.outputs.build == 'true'
+        run: |
+          cmake -S tests -B build/tests
+          cmake --build build/tests
+          ctest --test-dir build/tests --output-on-failure
+
+      - name: Install ESPHome
+        if: steps.ver.outputs.build == 'true'
+        run: pip install esphome==${{ env.ESPHOME_VERSION }}
+
+      - uses: actions/cache@v4
+        if: steps.ver.outputs.build == 'true'
+        with:
+          path: |
+            ~/.platformio
+            .esphome
+          key: esphome-${{ env.ESPHOME_VERSION }}-${{ hashFiles('cr-box-core.yaml') }}
+          restore-keys: |
+            esphome-${{ env.ESPHOME_VERSION }}-
+
+      - name: Build images and assemble site
+        if: steps.ver.outputs.build == 'true'
+        run: scripts/build_release.sh
+
+      - uses: actions/configure-pages@v5
+        if: steps.ver.outputs.build == 'true'
+
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.ver.outputs.build == 'true'
+        with:
+          path: site
+
+      - name: Deploy to Pages
+        id: deployment
+        if: steps.ver.outputs.build == 'true'
+        uses: actions/deploy-pages@v4
+
+      - name: Tag and create release
+        if: steps.ver.outputs.build == 'true' && steps.ver.outputs.tag_exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.ver.outputs.version }}
+          REPO: ${{ github.repository }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "v$VERSION" -m "v$VERSION"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git -c "http.extraheader=Authorization: Basic $auth" push origin "refs/tags/v$VERSION"
+          gh release create "v$VERSION" dist/* --repo "$REPO" --title "v$VERSION" --generate-notes

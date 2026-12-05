@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CR-Box installer</title>
+  <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <h1>CR-Box installer</h1>
+  <p>Install the CR-Box fan controller firmware on an ESP32-C6 (Apollo DEV-2) straight from your browser.</p>
+  <p>
+    <esp-web-install-button manifest="./firmware-factory/manifest.json"></esp-web-install-button>
+  </p>
+  <p><strong>Note:</strong> this needs Chrome or Edge on a desktop computer (Web Serial is not available in Firefox, Safari or on phones).</p>
+  <h2>Steps</h2>
+  <ol>
+    <li>Plug the board into your computer over USB and click Install above.</li>
+    <li>Set the Wi-Fi in the installer when it offers to (Improv), or join the open "CR-Box Hotspot" network and enter your Wi-Fi in the captive portal.</li>
+    <li>Adopt the discovered device in Home Assistant's ESPHome add-on.</li>
+  </ol>
+  <p><a href="https://github.com/cadejager/esp-cr-box#readme">Project README</a></p>
+</body>
+</html>
