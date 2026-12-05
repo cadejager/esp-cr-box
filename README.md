@@ -1,0 +1,102 @@
+# CR-Box fan controller
+
+ESPHome firmware for an Apollo DEV-2 (ESP32-C6) that drives 1-4 Noctua 4-pin PWM
+fans in a Corsi-Rosenthal air purifier box. Home Assistant (HA) sets one speed
+percentage for the whole box. The device keeps each fan at a deliberately
+different RPM so identical fans don't produce an audible beat ("wub-wub"):
+
+- On first boot it calibrates (all fans at 100 %) and ranks the fans by top speed.
+  The ranking is saved, so ordinary reboots do not recalibrate.
+- The fastest fan leads at the HA percentage. Each other fan chases the measured
+  RPM of the fan ranked above it, minus a fixed gap (default 75 RPM, growing by
+  25 RPM per rank).
+- With 0-4 fans connected it runs without errors. 0 % from HA means 0 % duty.
+- All "when to run" logic stays in HA automations.
+
+Design: `docs/superpowers/specs/2026-12-04-esphome-fan-controller-design.md`.
+Hardware bring-up checklist: `docs/bringup.md`.
+
+## Wiring
+
+| Fan | PWM GPIO (via 2N3904) | Tach GPIO |
+|-----|-----------------------|-----------|
+| 1   | GPIO18                | GPIO22    |
+| 2   | GPIO19                | GPIO23    |
+| 3   | GPIO20                | GPIO2     |
+| 4   | GPIO21                | GPIO6     |
+
+Other pins: onboard RGB LED on GPIO3, BT button on GPIO9.
+
+**Fan header** (standard 4-pin PC fan): pin 1 GND, pin 2 +12V, pin 3 tach, pin 4 PWM.
+
+**PWM, per fan:** GPIO -> 10 kohm -> 2N3904 base; emitter -> GND; collector -> fan
+header pin 4. The fan's own pull-up sets the high level, so the ESP never sees the
+fan's 5 V. The transistor inverts, so the PWM outputs use `inverted: true`.
+While the ESP is booting or unpowered the transistor is off and the fans run at
+full speed, so expect a brief (~1 s) full-speed burst on every reboot.
+
+**Tach, per fan:** fan header pin 3 -> GPIO, with a 10 kohm pull-up to 3.3 V.
+The tach is open-collector, 2 pulses per revolution. The config also enables the
+ESP's internal pull-up on every tach pin. Fan 2 currently relies on that alone
+(not enough 10 kohm resistors on hand), so check its readings during bring-up.
+
+**Power:** 12 V adapter -> every fan's pin 2 and the R-78E5.0 regulator input.
+Regulator output -> DEV-2 `5V` pin. Common ground everywhere.
+
+> **Warning: never have USB-C and the 5V pin powered at the same time.**
+> For the first USB flash, disconnect the regulator output from the 5V pin.
+> After that, update over Wi-Fi (OTA).
+
+## Setup
+
+```sh
+uv venv _venv && uv pip install --python _venv esphome
+cp secrets.yaml.example secrets.yaml   # then edit every value; secrets.yaml is gitignored
+_venv/bin/esphome run cr-box.yaml
+```
+
+`secrets.yaml` needs `wifi_ssid`, `wifi_password`, `fallback_password`, `api_key`
+and `ota_password`. The `api_key` in the example is a placeholder: generate your
+own 32-byte base64 key and paste it in.
+
+```sh
+openssl rand -base64 32
+```
+
+(ESPHome's API encryption docs describe the same format.) Add the device to HA
+with that key. The first flash is over USB; later `esphome run` uses OTA.
+
+## Home Assistant entities
+
+- `fan` **Air Purifier**: the single speed control (0-100 %), restored after reboot.
+- `number` **Gap** (RPM, 50-300, default 75) and **Gap increase** (RPM, 0-100,
+  default 25): tunable live from HA, no reflash. They are restored after reboot.
+- `button` **Recalibrate**. A 5 s press of the BT button does the same.
+- `switch` **Status LED**: turns the status LED on or off. It is a config entity,
+  so it is under the device's configuration section in HA.
+- Sensors: **Fan 1-4 RPM**, **Fan 1-4 Rank**, **Fans Detected**, plus diagnostics
+  (WiFi Signal, Uptime, ESPHome Version).
+
+The status LED is off in normal operation. It shows a boot sequence (red, green,
+blue), pulses blue while calibrating, is amber when Wi-Fi or the HA API is down,
+and is red when no fans are detected.
+
+## Host tests
+
+The control logic is plain C++ and tests run on your computer:
+
+```sh
+cmake -S tests -B build/tests
+cmake --build build/tests
+ctest --test-dir build/tests --output-on-failure
+```
+
+## Switching to Thread later
+
+Networking lives in `packages/network-wifi.yaml`, included from `cr-box.yaml`
+as `packages: network:`. To move to Thread, add a package with an `openthread:`
+config, point that `!include` at it, and drop the Wi-Fi secrets you no longer use.
+The C6 has one 2.4 GHz radio, so don't configure Wi-Fi and Thread together.
+One more place mentions Wi-Fi: the status LED lambda in `cr-box.yaml` calls
+`wifi::global_wifi_component`, which won't exist without Wi-Fi, so adjust that
+check as well.
