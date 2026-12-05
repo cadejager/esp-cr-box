@@ -87,6 +87,10 @@ void CrFans::loop() {
     pref_.save(&to_save);
     global_preferences->sync();
     ESP_LOGI(TAG, "Saved new ranking");
+    for (uint8_t i = 0; i < channel_count_; i++)
+      if (supervisor_.fallback_channels() & (1u << i))
+        ESP_LOGW(TAG, "Fan %u: minimum not measured (still turning at 0%% or never started); using fallback %u%%",
+                 static_cast<unsigned>(i + 1), static_cast<unsigned>(to_save.min_duty[i]));
   }
 
   publish_ranking_();
@@ -101,7 +105,7 @@ void CrFans::loop() {
     size_t n = 0;
     const logic::DutyArray &duties = supervisor_.duties();
     for (uint8_t i = 0; i < channel_count_ && n < sizeof(buf); i++)
-      n += snprintf(buf + n, sizeof(buf) - n, "%sF%u %.0f%% %.0frpm", i ? " | " : "", i + 1, duties[i],
+      n += snprintf(buf + n, sizeof(buf) - n, "%sF%u %.0f%% %.0frpm", i ? " | " : "", static_cast<unsigned>(i + 1), duties[i],
                     channels_[i].last_rpm);
     ESP_LOGD(TAG, "%s", buf);
   }
@@ -115,8 +119,12 @@ void CrFans::write_duties_() {
       continue;
     c.written_duty = duties[i];
     c.output->set_level(duties[i] / 100.0f);
-    if (c.duty != nullptr)
-      c.duty->publish_state(duties[i]);
+    // PWM sensor: rounded to 0.1 %, published only when that changes.
+    const float shown = std::round(duties[i] * 10.0f) / 10.0f;
+    if (c.duty != nullptr && shown != c.published_duty) {
+      c.published_duty = shown;
+      c.duty->publish_state(shown);
+    }
   }
 }
 
@@ -133,7 +141,7 @@ void CrFans::publish_ranking_() {
   for (uint8_t i = 0; i < channel_count_; i++) {
     Channel &c = channels_[i];
     uint8_t rank = 0;  // 0 = unavailable
-    if (c.last_rpm >= supervisor_.presence_rpm())
+    if (c.last_rpm >= supervisor_.spin_rpm())
       for (uint8_t k = 0; k < r.count && k < logic::kMaxFans; k++)
         if (r.order[k] == i)
           rank = k + 1;

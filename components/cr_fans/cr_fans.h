@@ -42,6 +42,7 @@ class CrFans : public Component {
     sensor::Sensor *duty{nullptr};
     float last_rpm{0.0f};
     float written_duty{-1.0f};  // percent; -1 forces the first write
+    float published_duty{-1.0f};
     int16_t published_rank{-1};  // 0 = unavailable; -1 forces the first publish
   };
 

@@ -26,10 +26,12 @@ struct Timing {
   float presence_rpm = 200.0f;
   // Minimum-duty search (after ranking): stop the fans, then raise duty 1 % per step
   // until each fan starts.
-  uint32_t stop_timeout_ms = 30000;  // a fan still turning after this never stops: min 0
+  uint32_t stop_timeout_ms = 30000;  // still >= presence_rpm after this: never stops, min 0
   uint32_t search_step_ms = 3000;
-  float spin_rpm = 50.0f;            // above this the fan is turning
-  float search_cap_pct = 50.0f;      // a fan that hasn't started by here gets this as its min
+  float spin_rpm = 50.0f;            // above this the fan is turning (also the live
+                                     // "spinning" test while running)
+  float search_cap_pct = 50.0f;      // stop searching here; unstarted fans get the fallback
+  float fallback_min_pct = 12.0f;    // fallback when no other fan's minimum was found
   float min_margin_pct = 1.0f;       // added to the starting duty found
 };
 
@@ -45,6 +47,11 @@ class Supervisor {
 
   const DutyArray &duties() const { return duties_; }
   float presence_rpm() const { return timing_.presence_rpm; }
+  float spin_rpm() const { return timing_.spin_rpm; }
+  // Channels whose minimum the last calibration could not measure (coasting at the
+  // stop timeout, or never started by the cap). They got a fallback minimum: the
+  // highest one measured for another fan, else fallback_min_pct.
+  uint8_t fallback_channels() const { return fallback_mask_; }
   State state() const { return state_; }
   const Ranking &ranking() const { return ranking_; }
   // True exactly once after a calibration that found at least one fan.
@@ -77,6 +84,7 @@ class Supervisor {
   uint32_t samples_ = 0;
   CalPhase cal_phase_ = CalPhase::Rank;
   uint8_t search_pending_ = 0;  // channels whose minimum is not found yet
+  uint8_t fallback_mask_ = 0;
   float search_duty_ = 0.0f;
   bool save_pending_ = false;
 };

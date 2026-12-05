@@ -1,7 +1,7 @@
 # CR-Box Fan Controller — Design
 
 Date: 2026-12-04
-Status: draft, awaiting approval (builder check done)
+Status: approved; implemented and brought up on the 2-fan box (revisions dated inline)
 
 ## Intent
 
@@ -75,11 +75,11 @@ Revised 2026-12-04 for the protoboard layout (docs/protoboard-layout.md):
 ### Fans
 
 Currently 2× Noctua NF-A14x25 G2 PWM (140mm, ~1500 RPM max). A future
-4-fan box would use the same model in 120mm. Whether these stop at 0%
-duty is **unknown and gets tested** on the 2-fan box during bring-up
-(record RPM at 0%, 1%, 5%, 10%, 20%). If they stop at 0%, HA "off" stops
-them, which the user wants. If they stop at an awkward duty (e.g. below
-8%), revisit with the user; don't add a minimum-duty floor pre-emptively.
+4-fan box would use the same model in 120mm. Measured at bring-up
+(2026-12-05): they **stop at 0% duty** (so HA "off" stops them), start at
+about 9%, run about 300 RPM at 10% and about 1500 RPM at 100%. After
+seeing this the user asked for a per-fan minimum duty (see "Minimum
+duty" under Behaviour).
 
 ### Parts on hand (DigiKey order)
 
@@ -173,8 +173,13 @@ stopped/absent fan reads 0.
 
 After ranking, calibration stops every present fan (0 %, up to 30 s), then raises
 each one 1 % every 3 s until it starts turning (>50 RPM). That duty +1 % is the
-fan's minimum, saved with the ranking. A fan still turning at 0 % gets no minimum
-(0); one that hasn't started by 50 % gets 50 %. While running, HA 1-100 % maps
+fan's minimum, saved with the ranking. A fan still clearly spinning (>= 200 RPM)
+at 0 % after the timeout never stops, so it gets no minimum (0). A fan whose
+minimum can't be measured (turning slowly at the timeout, e.g. coasting or
+windmilling, or not started by 50 %, e.g. unplugged) gets a fallback: the highest
+minimum measured for another fan, else 12 %, and a warning is logged. While
+running, a fan counts as spinning above 50 RPM (the 200 RPM presence threshold is
+only for detecting fans at boot), so slow fans at their minimum keep their rank. While running, HA 1-100 % maps
 linearly onto each fan's minimum-100 % duty, and no fan's duty drops below its
 minimum while the purifier is on, even if that breaks the gaps. 0 % stays 0 %.
 This replaces "Can't reach target" below for the low end.
@@ -195,12 +200,13 @@ This replaces "Can't reach target" below for the low end.
 - **Adjustment loop:** every ~2 s, for each follower: if
   |actual − target| > deadband (~15 RPM), step duty toward the target by
   an amount proportional to the error, capped at a small max step
-  (e.g. 2% duty). Clamp duty to 0–100%. On a change of `P`, a follower
-  starts from duty `P` (not its old duty), so big jumps converge sooner.
-- **Can't reach target:** if a follower is at 0% duty and still above
-  target (fan floor), or at 100% and below target, it just stays there.
-  No error. Matching speeds at the very low end is accepted. At
-  `P` = 0 all fans go to 0% duty. A stopped or missing leader (0 RPM) at
+  (e.g. 2% duty). Clamp duty to the fan's minimum–100% while `P` > 0.
+  On a change of `P`, every fan restarts from `P` mapped onto its own
+  minimum–100% range (not its old duty), so big jumps converge sooner.
+- **Can't reach target:** if a follower is at its minimum duty and still
+  above target, or at 100% and below target, it just stays there. No
+  error. Matching speeds at the very low end is accepted. At `P` = 0 all
+  fans go to 0% duty. A stopped or missing leader (0 RPM) at
   `P` > 0 hands the lead to the next spinning fan, which runs at `P`
   (same as the missing-fan rule); a ranked fan whose tach reads below the
   presence threshold is held at no more than `P`.
@@ -209,26 +215,28 @@ This replaces "Can't reach target" below for the low end.
 
 - `fan`: "Air Purifier" with percentage speed (the single control).
   Restores its last state after reboot.
-- `number`: "Gap" (RPM, min 50, max ~300, default 75), restored.
-- `number`: "Gap increase" (RPM, min 0, max ~100, default 25), restored.
-- `button`: "Recalibrate".
-- `switch`: "Status LED" (enable/disable the error/status LED), restored.
-- `sensor` per fan: RPM.
-- `sensor` per fan: rank (or unavailable when absent).
-- `sensor`: fans detected.
-- Diagnostic: Wi-Fi signal, uptime, firmware version.
+- `sensor`: "Fan RPM", the fastest fan's RPM. Meant to be the only RPM
+  entity enabled by default in the final release.
+- `sensor` per fan: RPM (to be disabled by default before release).
+- Configuration: `number` "Gap" (RPM, min 50, max ~300, default 75) and
+  "Gap increase" (RPM, min 0, max ~100, default 25), both restored;
+  `button` "Recalibrate"; `switch` "Status LED" (default off, restored).
+- Diagnostic: per-fan rank (unavailable when absent), per-fan PWM (the
+  duty actually sent, to spot oscillation), fans detected, Wi-Fi signal,
+  uptime, firmware version.
 
 ### Status LED (GPIO3, WS2812)
 
-**Off whenever everything is normal.** It is on only when:
+Revised 2026-12-05 at the user's request (the LED is dim enough to leave on).
+Problems always show, whatever the switch says:
 
-- **Booting:** a brief colour sequence (~2 s) to show it booted, then off.
-- **Calibrating:** e.g. pulsing blue, until done.
-- **No Wi-Fi / HA API disconnected:** e.g. amber.
-- **Error** (e.g. no fans detected): e.g. red.
+- **Calibrating:** pulsing blue, until done.
+- **No Wi-Fi / HA API disconnected:** amber.
+- **No fans detected:** red.
 
-Exact colours are the builder's call. The HA "Status LED" switch can
-suppress all of it.
+With nothing wrong, the LED is **solid green if the "Status LED" switch is
+on** and off if it is off. The switch defaults to off. With the switch on,
+a brief red-green-blue sequence also shows at boot.
 
 ### Failure behaviour
 
@@ -237,7 +245,11 @@ suppress all of it.
 
 ## Networking
 
-Wi-Fi with OTA updates for now (fast reflashing during tuning).
+Wi-Fi for now. The board's network is not reachable from the dev
+machine, so during bring-up it is flashed over USB, and each flash that
+changes the config wipes credentials entered through the fallback hotspot
+(ESPHome keys them on the config hash). Making the project adoptable by
+HA's ESPHome add-on, for OTA from HA, is planned as a separate PR.
 ESPHome's `api` with encryption; secrets in `secrets.yaml` (gitignored).
 The user has a robust Thread network and plans to move to Thread
 (`openthread:` on the C6) once it's stable. Keep networking config in

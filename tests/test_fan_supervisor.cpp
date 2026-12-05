@@ -169,13 +169,14 @@ TEST(min_search_stays_calibrating_until_done) {
   CHECK(s.state() == State::Calibrating);
   CHECK(s.duties()[0] < 20 && s.duties()[1] < 20);
 }
-TEST(fan_that_never_starts_gets_the_search_cap) {
+TEST(fan_that_never_starts_by_the_cap_gets_fallback) {
   Supervisor s; s.begin(0, std::nullopt); s.set_percent(30);
   FanSim sim{{70, 8, 0, 0}, {14.8f, 15.1f, 0, 0}};
   // Spins only at >= 70 %: present at 100 % calibration, never starts during the search.
   run_sim(s, 0, 400000, sim);
   CHECK(s.state() == State::Running);
-  CHECK(s.ranking().min_duty[0] == 50);
+  CHECK(s.ranking().min_duty[0] == 9);              // fallback: fan 1's minimum
+  CHECK(s.fallback_channels() == 0b0001);
 }
 TEST(fan_that_never_stops_gets_no_minimum) {
   Supervisor s; s.set_percent(30); s.begin(0, std::nullopt);
@@ -215,4 +216,81 @@ TEST(off_lets_followers_reach_zero) {
   run(s, 0, 30000, {0, 0, 0, 0});
   CHECK_NEAR(s.duties()[0], 0, 1e-3);
   CHECK_NEAR(s.duties()[1], 0, 1e-3);
+}
+// Review I-1: a fan still turning slowly at the stop timeout is not "never stops".
+TEST(slow_coasting_fan_at_stop_timeout_gets_fallback_minimum) {
+  Supervisor s; s.set_percent(30); s.begin(0, std::nullopt);
+  run(s, 0, 10000, {600, 620, 0, 0});
+  run(s, 10000, 25100, {1480, 1510, 0, 0});        // rank
+  run(s, 25100, 56000, {60, 0, 0, 0});              // fan 0 windmills at 60 RPM past the timeout
+  // Fan 1 then starts at 8 % during the search.
+  FanSim sim{{9, 8, 0, 0}, {14.8f, 15.1f, 0, 0}};
+  run_sim(s, 56000, 200000, sim);
+  CHECK(s.state() == State::Running);
+  CHECK(s.ranking().min_duty[1] == 9);
+  CHECK(s.ranking().min_duty[0] == 9);              // fallback: highest minimum found
+  CHECK(s.fallback_channels() == 0b0001);
+}
+TEST(fallback_is_12_percent_when_no_minimum_was_found) {
+  Supervisor s; s.set_percent(30); s.begin(0, std::nullopt);
+  run(s, 0, 10000, {600, 0, 0, 0});
+  run(s, 10000, 25100, {1480, 0, 0, 0});            // only fan 0
+  run(s, 25100, 200000, {60, 0, 0, 0});             // coasts past the timeout
+  CHECK(s.state() == State::Running);
+  CHECK(s.ranking().min_duty[0] == 12);
+}
+// Review M-1: a fan lost mid-search gets the fallback, not the 50 % cap.
+TEST(fan_lost_mid_search_gets_fallback_not_cap) {
+  Supervisor s; s.set_percent(30); s.begin(0, std::nullopt);
+  run_sim(s, 0, 25100, kTwoFans);                   // ranked both
+  FanSim lost{{0, 8, 0, 0}, {0, 15.1f, 0, 0}};      // fan 0 unplugged
+  run_sim(s, 25100, 400000, lost);
+  CHECK(s.state() == State::Running);
+  CHECK(s.ranking().min_duty[1] == 9);
+  CHECK(s.ranking().min_duty[0] == 9);
+  CHECK(s.fallback_channels() == 0b0001);
+}
+TEST(mixed_stopped_and_never_stopping_fans) {
+  Supervisor s; s.set_percent(30); s.begin(0, std::nullopt);
+  run(s, 0, 10000, {600, 620, 0, 0});
+  run(s, 10000, 25100, {1480, 1510, 0, 0});
+  // Fan 0 keeps spinning fast at 0 % (never stops); fan 1 stops, starts at 8 %.
+  for (uint32_t t = 25100; t <= 200000; t += 100) {
+    const DutyArray &d = s.duties();
+    s.update(t, {400, d[1] >= 8 ? 15.1f * d[1] : 0.0f, 0, 0});
+  }
+  CHECK(s.state() == State::Running);
+  CHECK(s.ranking().min_duty[0] == 0);
+  CHECK(s.ranking().min_duty[1] == 9);
+  CHECK(s.fallback_channels() == 0);
+}
+TEST(recalibrate_during_search_is_ignored) {
+  Supervisor s; s.set_percent(30); s.begin(0, std::nullopt);
+  run_sim(s, 0, 30000, kTwoFans);                   // in the search
+  const float d0 = s.duties()[0];
+  s.request_calibration(30000);
+  CHECK(s.state() == State::Calibrating);
+  CHECK_NEAR(s.duties()[0], d0, 1e-3);              // not thrown back to 100 %
+  run_sim(s, 30000, 120000, kTwoFans);
+  CHECK(s.ranking().min_duty[0] == 13);
+}
+TEST(silent_tach_follower_still_held_at_minimum) {
+  Ranking r{{1, 0, 0, 0}, 2, 0b0011, {13, 9, 0, 0}};
+  Supervisor s; s.set_percent(1); s.begin(0, r);
+  for (uint32_t t = 0; t <= 60000; t += 100) {
+    s.update(t, {0, 400, 0, 0});                    // fan 0 tach silent
+    CHECK(s.duties()[0] >= 13.0f - 1e-3f);
+  }
+}
+// Review M-3: at its minimum a fan may read under the 200 RPM presence threshold; it
+// must still count as spinning (follower reference) while running.
+TEST(slow_fan_at_minimum_still_counts_as_spinning) {
+  Ranking r{{1, 0, 3, 0}, 3, 0b1011, {10, 10, 0, 10}};
+  Supervisor s; s.set_percent(50); s.begin(0, r);
+  const float start = s.duties()[3];
+  run(s, 0, 10100, {300, 300, 0, 300});             // boot presence check passes
+  // Fan 0 runs at 150 RPM (under the 200 RPM presence threshold). Fan 3 must chase
+  // 150 - 100 = 50 (step down), not the leader's 190 - 75 = 115 (step up).
+  run(s, 10100, 16000, {150, 190, 0, 90});
+  CHECK(s.duties()[3] < start);
 }

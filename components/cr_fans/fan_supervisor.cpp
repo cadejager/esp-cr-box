@@ -42,6 +42,7 @@ void Supervisor::set_percent(float pct) {
 void Supervisor::start_calibration(uint32_t now_ms) {
   state_ = State::Calibrating;
   cal_phase_ = CalPhase::Rank;
+  fallback_mask_ = 0;
   phase_start_ms_ = now_ms;
   sum_.fill(0.0f);
   samples_ = 0;
@@ -117,12 +118,20 @@ void Supervisor::update_calibrating(uint32_t now_ms, const RpmArray &rpm) {
     case CalPhase::Stop: {
       // 0 %: wait for every present fan to stop (or time out).
       uint8_t turning = 0;
-      for (int i = 0; i < kMaxFans; i++)
-        if ((ranking_.mask & (1u << i)) && rpm[i] >= timing_.spin_rpm)
+      uint8_t fast = 0;
+      for (int i = 0; i < kMaxFans; i++) {
+        if (!(ranking_.mask & (1u << i)))
+          continue;
+        if (rpm[i] >= timing_.spin_rpm)
           turning |= static_cast<uint8_t>(1u << i);
+        if (rpm[i] >= timing_.presence_rpm)
+          fast |= static_cast<uint8_t>(1u << i);
+      }
       if (turning != 0 && elapsed < timing_.stop_timeout_ms)
         return;
-      // A fan still turning at 0 % has no minimum (stays 0).
+      // Clearly spinning at 0 %: never stops, no minimum (stays 0). Turning slowly
+      // (coasting, windmilling, noisy tach): unknown, gets the fallback.
+      fallback_mask_ |= turning & static_cast<uint8_t>(~fast);
       search_pending_ = ranking_.mask & static_cast<uint8_t>(~turning);
       search_duty_ = 1.0f;
       for (int i = 0; i < kMaxFans; i++)
@@ -146,9 +155,7 @@ void Supervisor::update_calibrating(uint32_t now_ms, const RpmArray &rpm) {
         search_pending_ &= static_cast<uint8_t>(~(1u << i));
       }
       if (search_pending_ != 0 && search_duty_ >= timing_.search_cap_pct) {
-        for (int i = 0; i < kMaxFans; i++)
-          if (search_pending_ & (1u << i))
-            ranking_.min_duty[i] = static_cast<uint8_t>(timing_.search_cap_pct);
+        fallback_mask_ |= search_pending_;  // never started (or lost): unknown
         search_pending_ = 0;
       }
       if (search_pending_ == 0) {
@@ -165,6 +172,17 @@ void Supervisor::update_calibrating(uint32_t now_ms, const RpmArray &rpm) {
 }
 
 void Supervisor::finish_calibration(uint32_t now_ms) {
+  if (fallback_mask_ != 0) {
+    uint8_t fallback = 0;
+    for (int i = 0; i < kMaxFans; i++)
+      if ((ranking_.mask & (1u << i)) && !(fallback_mask_ & (1u << i)))
+        fallback = std::max(fallback, ranking_.min_duty[i]);
+    if (fallback == 0)
+      fallback = static_cast<uint8_t>(timing_.fallback_min_pct);
+    for (int i = 0; i < kMaxFans; i++)
+      if (fallback_mask_ & (1u << i))
+        ranking_.min_duty[i] = fallback;
+  }
   saved_valid_ = true;
   save_pending_ = ranking_.count >= 1;
   state_ = State::Running;
@@ -188,13 +206,13 @@ void Supervisor::update_running(uint32_t now_ms, const RpmArray &rpm) {
     in_ranking[ch] = true;
     if (!have_ref)
       duties_[ch] = run_duty(ch);
-    else if (rpm[ch] >= timing_.presence_rpm)
+    else if (rpm[ch] >= timing_.spin_rpm)
       duties_[ch] = follower_step(duties_[ch], rpm[ch], ref - gap_at(pos, gaps_), tuning_);
     else
       duties_[ch] = std::min(duties_[ch], run_duty(ch));  // silent tach: hold, never above P
     // While on, never below the fan's minimum, even if that breaks the gap.
     duties_[ch] = std::max(duties_[ch], floor_duty(ch));
-    if (rpm[ch] >= timing_.presence_rpm) {
+    if (rpm[ch] >= timing_.spin_rpm) {
       ref = rpm[ch];
       have_ref = true;
       pos++;

@@ -8,7 +8,9 @@ different RPM so identical fans don't produce an audible beat ("wub-wub"):
 - On first boot it calibrates: all fans at 100 % to rank them by top speed, then
   all stopped and raised 1 % at a time to find the lowest duty each fan starts at
   (+1 % margin). The ranking and minimums are saved, so ordinary reboots do not
-  recalibrate. A full calibration takes about a minute.
+  recalibrate. A calibration takes about a minute (up to about 3 minutes if a
+  fan won't start). A fan whose minimum can't be measured gets a fallback (the
+  highest minimum found for the other fans, else 12 %), with a warning in the log.
 - HA 1-100 % maps onto each fan's minimum-100 % duty, so 1 % runs every fan at
   its minimum. While the purifier is on, no fan drops below its minimum, even if
   that breaks the RPM gaps. Off (0 %) is still 0 % duty.

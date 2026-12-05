@@ -67,7 +67,8 @@ and, if the board is attached, flash it and read the log.
 - During testing the DEV-2 runs from USB and 12 V feeds the fans only. Once the
   5 V regulator is fitted, USB must never be connected at the same time.
 - A fresh calibration runs all fans at 100 % for about 15 s (loud), then stops
-  them and ramps up to find minimums (about 45 s total). Warn the owner before
+  them and ramps up to find minimums (about a minute total, up to ~3 min if a
+  fan won't start). Warn the owner before
   flashing a change that forces one, such as a new preference key.
 
 ## Hardware facts that constrain code
