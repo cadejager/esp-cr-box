@@ -1,0 +1,197 @@
+esphome:
+  name: cr-box
+  friendly_name: CR-Box
+
+esp32:
+  variant: esp32c6
+  flash_size: 8MB
+  framework:
+    type: esp-idf
+
+external_components:
+  - source:
+      type: local
+      path: components
+
+packages:
+  network: !include packages/network-wifi.yaml
+
+logger:
+
+api:
+  encryption:
+    key: !secret api_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+# PWM to fans 1-4 (4-wire fan PWM, 25 kHz, open-drain style so inverted).
+output:
+  - platform: ledc
+    id: fan1_pwm
+    pin: GPIO18
+    frequency: 25000Hz
+    inverted: true
+  - platform: ledc
+    id: fan2_pwm
+    pin: GPIO19
+    frequency: 25000Hz
+    inverted: true
+  - platform: ledc
+    id: fan3_pwm
+    pin: GPIO20
+    frequency: 25000Hz
+    inverted: true
+  - platform: ledc
+    id: fan4_pwm
+    pin: GPIO21
+    frequency: 25000Hz
+    inverted: true
+
+sensor:
+  # Tach: 2 pulses per revolution, so RPM = pulses/min x 0.5.
+  - platform: pulse_meter
+    id: fan1_rpm
+    name: "Fan 1 RPM"
+    pin:
+      number: GPIO22
+      mode:
+        input: true
+        pullup: true
+    internal_filter: 2ms
+    timeout: 2s
+    unit_of_measurement: RPM
+    accuracy_decimals: 0
+    filters:
+      - multiply: 0.5
+      - sliding_window_moving_average:
+          window_size: 4
+          send_every: 1
+  - platform: pulse_meter
+    id: fan2_rpm
+    name: "Fan 2 RPM"
+    pin:
+      number: GPIO23
+      mode:
+        input: true
+        pullup: true
+    internal_filter: 2ms
+    timeout: 2s
+    unit_of_measurement: RPM
+    accuracy_decimals: 0
+    filters:
+      - multiply: 0.5
+      - sliding_window_moving_average:
+          window_size: 4
+          send_every: 1
+  - platform: pulse_meter
+    id: fan3_rpm
+    name: "Fan 3 RPM"
+    pin:
+      number: GPIO2
+      mode:
+        input: true
+        pullup: true
+    internal_filter: 2ms
+    timeout: 2s
+    unit_of_measurement: RPM
+    accuracy_decimals: 0
+    filters:
+      - multiply: 0.5
+      - sliding_window_moving_average:
+          window_size: 4
+          send_every: 1
+  - platform: pulse_meter
+    id: fan4_rpm
+    name: "Fan 4 RPM"
+    pin:
+      number: GPIO6
+      mode:
+        input: true
+        pullup: true
+    internal_filter: 2ms
+    timeout: 2s
+    unit_of_measurement: RPM
+    accuracy_decimals: 0
+    filters:
+      - multiply: 0.5
+      - sliding_window_moving_average:
+          window_size: 4
+          send_every: 1
+  - platform: wifi_signal
+    name: "WiFi Signal"
+    entity_category: diagnostic
+  - platform: uptime
+    name: "Uptime"
+    entity_category: diagnostic
+
+text_sensor:
+  - platform: version
+    name: "ESPHome Version"
+    entity_category: diagnostic
+
+cr_fans:
+  id: cr
+  fans:
+    - output: fan1_pwm
+      rpm_sensor: fan1_rpm
+      rank:
+        name: "Fan 1 Rank"
+    - output: fan2_pwm
+      rpm_sensor: fan2_rpm
+      rank:
+        name: "Fan 2 Rank"
+    - output: fan3_pwm
+      rpm_sensor: fan3_rpm
+      rank:
+        name: "Fan 3 Rank"
+    - output: fan4_pwm
+      rpm_sensor: fan4_rpm
+      rank:
+        name: "Fan 4 Rank"
+  fans_detected:
+    name: "Fans Detected"
+
+fan:
+  - platform: template
+    id: purifier
+    name: "Air Purifier"
+    speed_count: 100
+    restore_mode: RESTORE_DEFAULT_OFF
+    on_state:
+      # x is the fan; off or 0% goes straight through as 0% duty.
+      - lambda: |-
+          id(cr).set_percent(x->state ? static_cast<float>(x->speed) : 0.0f);
+
+number:
+  - platform: template
+    id: gap
+    name: "Gap"
+    unit_of_measurement: RPM
+    min_value: 50
+    max_value: 300
+    step: 5
+    initial_value: 75
+    optimistic: true
+    restore_value: true
+    on_value:
+      - lambda: id(cr).set_gaps(x, id(gap_increase).state);
+  - platform: template
+    id: gap_increase
+    name: "Gap increase"
+    unit_of_measurement: RPM
+    min_value: 0
+    max_value: 100
+    step: 5
+    initial_value: 25
+    optimistic: true
+    restore_value: true
+    on_value:
+      - lambda: id(cr).set_gaps(id(gap).state, x);
+
+button:
+  - platform: template
+    name: "Recalibrate"
+    on_press:
+      - lambda: id(cr).recalibrate();
