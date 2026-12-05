@@ -13,18 +13,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # actions/checkout cannot clone this repo (it uses the sha256 object
-      # format), so fetch by hand.
+      # format: "mismatched algorithms: client sha1; server sha256"), so fetch
+      # by hand. This only works for same-repo PRs; PRs from forks fail here
+      # because their branch does not exist in this repository.
       - name: Checkout
         env:
           GH_TOKEN: ${{ github.token }}
-          HEAD_REF: ${{ github.head_ref }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           git init --object-format=sha256 .
-          git remote add origin "https://github.com/${{ github.repository }}.git"
+          git remote add origin "https://github.com/$REPO.git"
           auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
           git -c "http.extraheader=Authorization: Basic $auth" fetch --prune origin \
             '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*'
-          git checkout -B ci "origin/$HEAD_REF"
+          git checkout -B ci "$HEAD_SHA"
 
       - uses: actions/setup-python@v5
         with:
@@ -34,7 +38,9 @@ jobs:
         run: python3 -m unittest scripts/test_check_version_bump.py
 
       - name: Version bump check
-        run: python3 scripts/check_version_bump.py origin/${{ github.base_ref }}
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: python3 scripts/check_version_bump.py "origin/$BASE_REF"
 
       - name: Host tests
         run: |
