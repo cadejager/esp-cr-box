@@ -72,7 +72,8 @@ No secrets are built into the firmware, so anyone can install it.
    pulls this repo's YAML from GitHub and adds your own API encryption key.
 
 After that the add-on owns the device. Updates come from the add-on over Wi-Fi:
-it shows the device as out of date after each release, and you click **Install**.
+after a CR-Box release, click **Install** on the device in the ESPHome add-on to
+rebuild from `main`. The add-on also offers updates when ESPHome itself updates.
 The fan calibration survives power cycles. It may re-run after a firmware
 update, which takes about a minute and is fine.
 
@@ -83,6 +84,18 @@ details entered earlier are wiped, so re-enter them via the hotspot or Improv. T
 box appears in HA as a new `cr-box-xxxxxx` device: adopt it in the ESPHome add-on
 and remove the old device entry. A recalibration may run (loud, about a minute);
 that is expected.
+
+Because it is a new device, entity IDs change (for example
+`sensor.cr_box_xxxxxx_fan_rpm`), so HA automations and dashboards that reference
+the old IDs break and history splits. Workaround: delete the old device first, then
+rename the new entities back to the old IDs in HA (or update your automations).
+
+### Security tip
+
+Before adoption the API is unencrypted and OTA has no password (same as Apollo's
+firmware); adopting adds an encryption key. You can harden the adopted config with
+`ota: - platform: esphome` plus a `password:`, and `wifi: ap: password:`. The open
+hotspot reappears whenever Wi-Fi drops.
 
 ## Build it yourself
 
@@ -142,4 +155,6 @@ portal and the WiFi Signal sensor), included from `cr-box-core.yaml` as `package
 To move to Thread, write a package with an `openthread:` config and point that
 `!include` at it (`cr-box-core.yaml` includes it). Nothing else needs to change; the
 status LED uses the network-agnostic `network::is_connected()`. The C6 has one 2.4 GHz
-radio, so don't configure Wi-Fi and Thread together.
+radio, so don't configure Wi-Fi and Thread together. The factory image's
+`improv_serial` and `esp32_improv` are Wi-Fi-only and live in `cr-box-factory.yaml`,
+so remove or replace them for Thread.

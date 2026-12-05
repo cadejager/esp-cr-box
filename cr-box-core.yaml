@@ -33,6 +33,7 @@ esp32:
 external_components:
   - source: ${cr_fans_source}
     components: [cr_fans]
+    refresh: 0s
 
 packages:
   network: !include packages/network-wifi.yaml

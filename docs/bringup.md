@@ -76,7 +76,7 @@ Checks for the web installer, Wi-Fi setup and adoption. Record pass/fail and not
 | 2 | With no Wi-Fi saved, the open **CR-Box Hotspot** appears and its captive portal saves Wi-Fi details | | |
 | 3 | Improv over USB: the installer's Wi-Fi prompt connects the box | | |
 | 4 | The box appears in HA as `cr-box-xxxxxx` and **Adopt** works in the ESPHome add-on | | |
-| 5 | After adopting, an update installs over Wi-Fi from the add-on | | |
+| 5 | After adopting, clicking **Install** on the device in the add-on rebuilds from `main` and updates it over Wi-Fi (note whether the add-on flags an update by itself; it should only on ESPHome updates, not CR-Box releases) | | |
 | 6 | Calibration re-running after the update is acceptable (about a minute); fans end up Running with the same ranking or a fresh one | | |
 
 ## 6. Notes / follow-ups

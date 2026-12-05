@@ -14,7 +14,9 @@ duty while on. All "when to run" logic lives in HA automations, not here.
 - Design spec (the authority for behaviour):
   `docs/superpowers/specs/2026-12-04-esphome-fan-controller-design.md`
 - Provisioning design (web installer, adoption, releases):
-  `docs/superpowers/specs/2026-12-05-apollo-style-provisioning-design.md`
+  `docs/superpowers/specs/2026-12-05-apollo-style-provisioning-design.md`. It
+  supersedes the 2026-12-04 spec's networking, security (API key/secrets) and
+  USB/OTA parts.
 - Built board, pin-by-pin: `docs/protoboard-layout.md`
 - Hardware test checklist: `docs/bringup.md`
 
@@ -41,8 +43,8 @@ publishes.
 ## Commands
 
 Run from the repo root. ESPHome lives in a local venv (`_venv/`, gitignored).
-The version is pinned to match CI (`ESPHOME_VERSION` in both workflows, and the
-README's venv command); bump all of them together.
+The version is pinned to match CI (`ESPHOME_VERSION` in both workflows, the
+README's venv command and the one below); bump all of them together.
 
 ```sh
 uv venv _venv && uv pip install --python _venv esphome==2026.11.2   # first time only
@@ -103,12 +105,22 @@ and, if the board is attached, flash it and read the log.
   otherwise (`scripts/check_version_bump.py`: the version must be greater than
   the newest `v*` tag). Docs, tests, workflows and `static/` don't need a bump.
 - This matters because adopted devices build from `@main` and pull `cr_fans` from
-  `@main`, so every merge reaches them through the add-on.
+  `@main` (fetched fresh each install, `refresh: 0s`), so every merge reaches them
+  once the owner clicks **Install** on the device in the ESPHome add-on. The add-on
+  does not flag the device as out of date after a CR-Box release: its update badge
+  tracks ESPHome versions, not the `project:` version or remote package changes.
 - On merge to `main`, `release.yml` runs three jobs: **build** (host tests, both
   images, Pages site), **deploy** (Pages), **release** (annotated tag `vX.Y.Z`
   and a GitHub Release with both `.bin` files). It does nothing if release
   `v<version>` already exists. Tag and release are idempotent, so after a failure
   use "Re-run failed jobs" on the run.
+- `static/`-only changes don't redeploy Pages automatically (the release job skips
+  when the tag exists, and no version bump is needed). Run the Release workflow
+  manually (workflow_dispatch on `main`) to redeploy.
+- Caveats: rapid successive version-bump merges can cancel a pending release run
+  (the concurrency group keeps only one pending); recover by manual dispatch, only
+  for the latest version. Two open PRs could bump to the same version, so rebase and
+  bump before merging so each merge has a unique version.
 - One-time owner settings: Settings, Pages, Source = **GitHub Actions**. Actions
   write permission is already enabled.
 - **Manual fallback** (no Actions): `ESPHOME=_venv/bin/esphome scripts/build_release.sh`,
@@ -122,9 +134,11 @@ and, if the board is attached, flash it and read the log.
   owner reinstalls from the add-on. Tell the owner after any USB flash of an
   adopted box. A flash also wipes Wi-Fi details (above), and a fresh box shows up
   as a new `cr-box-xxxxxx` device that needs adopting.
-- **HA side, before merge:** the owner changes `@main` to the PR branch in their
-  adopted config in the add-on and installs, then reports back (and changes it
-  back after merge).
+- **HA side, before merge:** in the adopted config in the add-on the owner changes
+  `@main` to the PR branch in the `packages:` URL (this only moves the YAML) and
+  ALSO adds `cr_fans_source: github://cadejager/esp-cr-box@<branch>` under
+  `substitutions:` (the `cr_fans` C++ otherwise still comes from `@main`). Then
+  install and report back. After merge, remove both changes.
 
 ## Hardware facts that constrain code
 

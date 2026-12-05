@@ -158,8 +158,9 @@ drop `release.yml` and document option 3 in AGENTS.md instead.
 ### Releasing (for AGENTS.md)
 
 Bump `version` in the core YAML in the PR. When the owner merges it, CI tags,
-releases and redeploys Pages. Adopted devices see the change through the
-ESPHome add-on. Fallback (no CI): build both images locally, create the tag and
+releases and redeploys Pages. Adopted devices pick it up when the owner
+clicks **Install** on the device in the ESPHome add-on (the add-on's update badge
+tracks ESPHome versions, not CR-Box releases). Fallback (no CI): build both images locally, create the tag and
 a GitHub Release with the `.bin` files, and note Pages won't update.
 
 ### Version-bump check (owner decision)
@@ -180,8 +181,10 @@ Owner expects few changes after this one. The process for now is manual:
   has no API key, so an adopted box drops out of HA until the owner reinstalls
   it from the add-on. Tell the owner this after any USB flash of an adopted box.
 - **HA-side testing before merge**: the owner changes `@main` to the PR branch in
-  their adopted config in the add-on and installs, then reports back (or changes
-  it back after merge). AGENTS.md describes this.
+  the `packages:` URL of their adopted config and also adds
+  `cr_fans_source: github://cadejager/esp-cr-box@<branch>` under `substitutions:`
+  (otherwise the C++ still comes from `@main`), installs, then reports back and
+  removes both changes after merge. AGENTS.md describes this.
 - Giving agents direct access to HA logs (e.g. an ESPHome/HA MCP server) is the
   owner's to investigate later; out of scope here.
 
