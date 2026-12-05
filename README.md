@@ -81,14 +81,14 @@ with that key. The first flash is over USB; later `esphome run` uses OTA.
 - `sensor` **Fan RPM**: the fastest fan's RPM. Reported on a change of 10 RPM or
   more, plus a 15 min heartbeat.
 - `switch` **Fan Diagnostics** (diagnostic, off by default, remembered across
-  reboots): gates **Fan 1-4 RPM** (each fan's tach reading) and **Fan 1-4 PWM**.
-  While it is off those values simply stop updating.
+  reboots): gates **Fan 1-4 RPM** (each fan's tach reading) and **Fan 1-4 PWM**
+  (the duty actually sent; use it to spot oscillation). While it is off those
+  values simply stop updating.
 - Configuration: **Gap** (RPM, 50-300, default 75), **Gap increase** (RPM, 0-100,
   default 25), **Recalibrate** (a 5 s press of the BT button does the same), and
   **Status LED** (default off). Gaps are tunable live and restored after reboot.
 - Diagnostic: **Fan 1-4 Rank**, **Fans Detected**, WiFi Signal, Uptime and
-  ESPHome Version. (**Fan 1-4 PWM**, the duty actually sent, is gated by Fan
-  Diagnostics as above; use it to spot oscillation.)
+  ESPHome Version.
 
 Status LED: problems always show, whatever the switch says: pulsing blue while
 calibrating, amber when Wi-Fi or the HA API is down, red when no fans are found.
