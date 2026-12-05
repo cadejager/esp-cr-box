@@ -28,7 +28,7 @@ Record pass/fail and notes in the table.
 | 6 | A reboot does not run calibration (LED does not pulse blue; ranks unchanged) | Pass | Saved ranking loaded on reboot |
 | 7 | A 5 s long press on BT runs calibration | Pass | From both off and on; LED pulsed blue throughout. HA Recalibrate button also works |
 | 8 | Status LED switch on: solid green when all is well; off: dark | Pass | Green with switch on (also while the purifier is off); dark with it off; after calibration returns to green / dark as set |
-| 9 | LED is amber when Wi-Fi is down | | |
+| 9 | LED is amber when Wi-Fi is down | Pass | Amber after the fresh install, before Wi-Fi details were entered, with the Status LED switch off |
 | 11 | Fresh install (full flash erase, review-fix firmware fe68f67) | Pass | No saved ranking, so it calibrated: 15 s at 100 %, minimum search, Running after 44 s; same ranking and 10 % minimums. Defaults: purifier off, Gap 75, Gap increase 25, Status LED off; no errors in the log |
 | 10 | 1 % runs every fan at its minimum; off stops the fans; back on at 30 % resettles | Pass | 1 %: both at their 10 % floor (296 / 307 RPM, gap collapses as intended). Off: 0 RPM within 5 s. On at 30 %: resettled within 15 s |
 
