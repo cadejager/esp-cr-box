@@ -79,8 +79,9 @@ network, but HA can, so adoption gives working OTA updates.
   `github://cadejager/esp-cr-box` (ref `main`).
 - Local development must still build the working tree's C++ (the owner flashes
   over USB from this machine), and PR CI must build the PR's C++.
-- Fan calibration need not survive updates (owner: recalibrating is cheap and
-  fine). Don't add code to preserve it. Leaving the `cr_fans_ranking_v2` key
+- Fan calibration **must** survive power failures (existing flash persistence;
+  don't break it). It need not survive firmware updates (owner: recalibrating
+  after an update is cheap and fine). Don't add code to preserve it. Leaving the `cr_fans_ranking_v2` key
   unchanged costs nothing, so leave it as is.
 - AGENTS.md rules still apply: host tests pass, `esphome compile` succeeds for
   every image, flash over USB and read the log if the board is attached.

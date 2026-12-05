@@ -20,7 +20,7 @@
 - `dashboard_import: package_import_url: github://cadejager/esp-cr-box/cr-box.yaml@main`, `import_full_config: false` (in both images).
 - Factory adds `improv_serial:` and `esp32_improv: authorizer: none`. Nothing else differs.
 - No `update:` entity, no `ota: http_request`, no beta channel, no version text sensor.
-- Don't touch `components/cr_fans/*` or fan behaviour. Don't add code to preserve calibration.
+- Don't touch `components/cr_fans/*` or fan behaviour. Calibration **must** still survive a power cycle (existing flash persistence; don't break it). Surviving a firmware update is nice-to-have: write no extra code for it.
 - CI uses GitHub-hosted `ubuntu-latest` only. ESPHome pinned to `2026.11.2` in every workflow.
 - Firmware paths for the version check: root `*.yaml`, `packages/**`, `components/**`.
 - Never read, print or commit `secrets.yaml`.
@@ -131,5 +131,6 @@
 
 - [ ] **Step 1:** Ask the owner to disconnect 12 V if the regulator is fitted. Flash factory over USB: `_venv/bin/esphome -s cr_fans_source components upload cr-box-factory.yaml --device /dev/ttyACM0`.
 - [ ] **Step 2:** `PYTHONUNBUFFERED=1 timeout 60 _venv/bin/esphome -s cr_fans_source components logs cr-box-factory.yaml --device /dev/ttyACM0 > _logs.log 2>&1`; grep: name `cr-box-` + MAC suffix, AP `CR-Box Hotspot` started, improv serial/BLE set up, `cr_fans` calibrating/running lines.
-- [ ] **Step 3:** Mark the PR ready. Description: summary, owner steps (Pages source = **GitHub Actions**; Actions write permission already done), post-merge checks (release run green, tag `v1.0.0`, Pages installer works), migration notes (Wi-Fi re-entry, new `cr-box-xxxxxx` device, adopt in add-on, recalibration may run).
-- [ ] **Step 4:** Tell the owner what landed and what to do on the board.
+- [ ] **Step 3: Power-cycle check:** after calibration finishes (log shows Running), unplug USB, replug, re-read the log: no recalibration (ranking restored from flash).
+- [ ] **Step 4:** Mark the PR ready. Description: summary, owner steps (Pages source = **GitHub Actions**; Actions write permission already done), post-merge checks (release run green, tag `v1.0.0`, Pages installer works), migration notes (Wi-Fi re-entry, new `cr-box-xxxxxx` device, adopt in add-on, recalibration may run).
+- [ ] **Step 5:** Tell the owner what landed and what to do on the board.
