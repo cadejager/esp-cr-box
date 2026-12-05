@@ -67,10 +67,10 @@ Revised 2026-12-04 for the protoboard layout (docs/protoboard-layout.md):
 
 | Fan | PWM (direct) | Tach |
 |-----|--------------|------|
-| 1   | GPIO23       | GPIO22 |
-| 2   | GPIO21       | GPIO20 |
-| 3   | GPIO2        | GPIO19 |
-| 4   | GPIO6        | GPIO18 |
+| 1   | GPIO18       | GPIO14 |
+| 2   | GPIO21       | GPIO7  |
+| 3   | GPIO23       | GPIO6  |
+| 4   | GPIO22       | GPIO2  |
 
 ### Fans
 

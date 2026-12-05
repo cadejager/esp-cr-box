@@ -48,7 +48,7 @@ ota:
 output:
   - platform: ledc
     id: fan1_pwm
-    pin: GPIO23
+    pin: GPIO18
     frequency: 25000Hz
     inverted: false
   - platform: ledc
@@ -58,12 +58,12 @@ output:
     inverted: false
   - platform: ledc
     id: fan3_pwm
-    pin: GPIO2
+    pin: GPIO23
     frequency: 25000Hz
     inverted: false
   - platform: ledc
     id: fan4_pwm
-    pin: GPIO6
+    pin: GPIO22
     frequency: 25000Hz
     inverted: false
 
@@ -75,7 +75,7 @@ sensor:
     id: fan1_rpm
     name: "Fan 1 RPM"
     pin:
-      number: GPIO22
+      number: GPIO14
       mode:
         input: true
         pullup: true
@@ -90,7 +90,7 @@ sensor:
     id: fan2_rpm
     name: "Fan 2 RPM"
     pin:
-      number: GPIO20
+      number: GPIO7
       mode:
         input: true
         pullup: true
@@ -105,7 +105,7 @@ sensor:
     id: fan3_rpm
     name: "Fan 3 RPM"
     pin:
-      number: GPIO19
+      number: GPIO6
       mode:
         input: true
         pullup: true
@@ -120,7 +120,7 @@ sensor:
     id: fan4_rpm
     name: "Fan 4 RPM"
     pin:
-      number: GPIO18
+      number: GPIO2
       mode:
         input: true
         pullup: true
