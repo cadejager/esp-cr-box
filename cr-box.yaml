@@ -138,6 +138,8 @@ sensor:
     id: fan1_rpm_report
     name: "Fan 1 RPM"
     entity_category: diagnostic
+    # Shared gate: aliased (*fan_diag_gate) by the other Fan N RPM copies and
+    # the cr_fans Fan N PWM (duty) sensors below.
     filters: &fan_diag_gate
       - lambda: |-
           if (!id(fan_diagnostics).state) return {};
@@ -202,10 +204,14 @@ cr_fans:
         filters: *fan_diag_gate
   fans_detected:
     name: "Fans Detected"
-  # The fastest fan's RPM. Meant to be the only RPM entity enabled by default
-  # in the final release (see "Before final release" in README.md).
+  # The main speed entity: the fastest fan's RPM, reported on a >=10 RPM
+  # change or every 15 min.
   fan_rpm:
     name: "Fan RPM"
+    filters:
+      - or:
+          - delta: 9.5
+          - heartbeat: 15min
 
 fan:
   - platform: template

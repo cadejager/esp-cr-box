@@ -78,13 +78,16 @@ with that key. The first flash is over USB; later `esphome run` uses OTA.
 ## Home Assistant entities
 
 - `fan` **Air Purifier**: the single speed control (0-100 %), restored after reboot.
-- `sensor` **Fan RPM**: the fastest fan's RPM.
-- Sensors **Fan 1-4 RPM**: each fan's tach reading.
+- `sensor` **Fan RPM**: the fastest fan's RPM. Reported on a change of 10 RPM or
+  more, plus a 15 min heartbeat.
+- `switch` **Fan Diagnostics** (diagnostic, off by default, remembered across
+  reboots): gates **Fan 1-4 RPM** (each fan's tach reading) and **Fan 1-4 PWM**.
+  While it is off those values simply stop updating.
 - Configuration: **Gap** (RPM, 50-300, default 75), **Gap increase** (RPM, 0-100,
   default 25), **Recalibrate** (a 5 s press of the BT button does the same), and
   **Status LED** (default off). Gaps are tunable live and restored after reboot.
 - Diagnostic: **Fan 1-4 Rank**, **Fan 1-4 PWM** (the duty actually sent, to spot
-  oscillation), **Fans Detected**, WiFi Signal, Uptime, ESPHome Version.
+  oscillation; only updates while Fan Diagnostics is on), **Fans Detected**, WiFi Signal, Uptime, ESPHome Version.
 
 Status LED: problems always show, whatever the switch says: pulsing blue while
 calibrating, amber when Wi-Fi or the HA API is down, red when no fans are found.
@@ -93,10 +96,7 @@ it is off. With the switch on it also shows a red-green-blue check at boot.
 
 ### Before final release
 
-Everything is enabled for bring-up. Before release, add
-`disabled_by_default: true` to **Fan 1-4 RPM**, **Fan 1-4 PWM** and **Fan 1-4
-Rank**, so **Fan RPM** is the only speed sensor on by default. Also consider
-dropping the 5 s DEBUG duty/RPM log line in `cr_fans.cpp` (or setting
+Consider dropping the 5 s DEBUG duty/RPM log line in `cr_fans.cpp` (or setting
 `logger: level: INFO`).
 
 ## Host tests
