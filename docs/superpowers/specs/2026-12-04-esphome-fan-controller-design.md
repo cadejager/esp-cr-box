@@ -69,8 +69,8 @@ Revised 2026-12-04 for the protoboard layout (docs/protoboard-layout.md):
 |-----|--------------|------|
 | 1   | GPIO18       | GPIO14 |
 | 2   | GPIO21       | GPIO7  |
-| 3   | GPIO23       | GPIO6  |
-| 4   | GPIO22       | GPIO2  |
+| 3   | GPIO22       | GPIO6  |
+| 4   | GPIO23       | GPIO2  |
 
 ### Fans
 

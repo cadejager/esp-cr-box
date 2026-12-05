@@ -22,8 +22,8 @@ Hardware bring-up checklist: `docs/bringup.md`.
 |-----|-----------------------|-----------|
 | 1   | GPIO18   | GPIO14    |
 | 2   | GPIO21   | GPIO7     |
-| 3   | GPIO23   | GPIO6     |
-| 4   | GPIO22   | GPIO2     |
+| 3   | GPIO22   | GPIO6     |
+| 4   | GPIO23   | GPIO2     |
 
 Other pins: onboard RGB LED on GPIO3, BT button on GPIO9.
 

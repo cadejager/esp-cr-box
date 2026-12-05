@@ -10,8 +10,8 @@ regulator with a 1N5817 diode. Two fans are fitted now; the layout has room for 
 |-----|------------------------------|-----|-----------------------------|
 | 1 | S11–S14 | **GPIO18** | **GPIO14** (R1) |
 | 2 | P11–P14 | **GPIO21** | **GPIO7** (R2) |
-| 3 | M11–M14 | **GPIO23** | **GPIO6** (R3) |
-| 4 | J11–J14 | **GPIO22** | **GPIO2** (R4) |
+| 3 | M11–M14 | **GPIO22** | **GPIO6** (R3) |
+| 4 | J11–J14 | **GPIO23** | **GPIO2** (R4) |
 
 ## 1. Assumptions and measurements to verify before soldering
 
@@ -151,8 +151,8 @@ is fine. In this order the four tach jumpers don't cross each other.
 |-----|------------|
 | 1, GPIO18 | Bridge S9–S10–S11 |
 | 2, GPIO21 | Bridge P9–P10–P11 |
-| 3, GPIO23 | Jumper N9 → M11 |
-| 4, GPIO22 | Jumper O9 → J11. It crosses the fan 3 jumper; both are insulated, so that is fine. |
+| 3, GPIO22 | Jumper O9 → M11 |
+| 4, GPIO23 | Jumper N9 → J11. (As built: fan 3 and 4 PWM swapped from the first draft.) |
 
 ## 4. Build and test order
 

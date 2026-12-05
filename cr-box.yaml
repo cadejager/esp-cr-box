@@ -58,12 +58,12 @@ output:
     inverted: false
   - platform: ledc
     id: fan3_pwm
-    pin: GPIO23
+    pin: GPIO22
     frequency: 25000Hz
     inverted: false
   - platform: ledc
     id: fan4_pwm
-    pin: GPIO22
+    pin: GPIO23
     frequency: 25000Hz
     inverted: false
 
