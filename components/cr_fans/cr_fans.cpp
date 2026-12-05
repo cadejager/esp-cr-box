@@ -83,6 +83,19 @@ void CrFans::loop() {
   }
 
   publish_ranking_();
+
+  // Bring-up aid: one DEBUG line every 5 s with each fan's duty and RPM.
+  const uint32_t now = millis();
+  if (now - last_status_log_ms_ >= 5000) {
+    last_status_log_ms_ = now;
+    char buf[160];
+    size_t n = 0;
+    const logic::DutyArray &duties = supervisor_.duties();
+    for (uint8_t i = 0; i < channel_count_ && n < sizeof(buf); i++)
+      n += snprintf(buf + n, sizeof(buf) - n, "%sF%u %.0f%% %.0frpm", i ? " | " : "", i + 1, duties[i],
+                    channels_[i].last_rpm);
+    ESP_LOGD(TAG, "%s", buf);
+  }
 }
 
 void CrFans::write_duties_() {

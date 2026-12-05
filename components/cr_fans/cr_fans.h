@@ -55,6 +55,7 @@ class CrFans : public Component {
   logic::Gaps gaps_;
   ESPPreferenceObject pref_;
   logic::State last_state_{logic::State::Booting};
+  uint32_t last_status_log_ms_{0};
   logic::Ranking published_ranking_{};
   bool ranking_published_{false};
   int16_t published_detected_{-1};
