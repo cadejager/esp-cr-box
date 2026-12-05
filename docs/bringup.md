@@ -66,6 +66,19 @@ from USB logs; rows 2-6 in HA by the owner after re-entering Wi-Fi (2026-12-05).
 | 5 | HA history carry-over: entity object IDs still `sensor.cr_box_fan_1_rpm` etc. | Pass | No duplicate or unavailable Fan 1-4 RPM entities; Fan 1 RPM history continuous across the update |
 | 6 | Switch state survives a power cycle | Pass | Switched on, power-cycled: came back on, fans went straight to Running without recalibrating |
 
-## 5. Notes / follow-ups
+## 5. Install and adoption
+
+Checks for the web installer, Wi-Fi setup and adoption. Record pass/fail and notes.
+
+| # | Check | Result | Notes |
+|---|-------|--------|-------|
+| 1 | Web install: <https://cadejager.github.io/esp-cr-box/> loads and **Install** flashes the factory image over USB (12 V disconnected) | | |
+| 2 | With no Wi-Fi saved, the open **CR-Box Hotspot** appears and its captive portal saves Wi-Fi details | | |
+| 3 | Improv over USB: the installer's Wi-Fi prompt connects the box | | |
+| 4 | The box appears in HA as `cr-box-xxxxxx` and **Adopt** works in the ESPHome add-on | | |
+| 5 | After adopting, an update installs over Wi-Fi from the add-on | | |
+| 6 | Calibration re-running after the update is acceptable (about a minute); fans end up Running with the same ranking or a fresh one | | |
+
+## 6. Notes / follow-ups
 
 ____________________________________________________________

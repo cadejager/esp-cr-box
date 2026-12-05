@@ -52,28 +52,45 @@ channel reads 0 instead of floating.
 **Power:** 12 V adapter -> every fan's pin 2 and the R-78E5.0 regulator input.
 Regulator output -> 1N5817 Schottky diode -> DEV-2 `5V` pin. Common ground everywhere.
 
-> **Warning: once the regulator is fitted, never plug in USB-C.** The regulator
-> and diode go in last, after testing (the DEV-2 runs from USB during testing,
-> with 12 V on the jack for the fans only). After that, update over Wi-Fi (OTA).
+> **Warning: USB and 12 V.** Flash over USB only with the 12 V supply
+> disconnected. Once the regulator is fitted, the 5 V rail is live whenever 12 V
+> is on, so never have both connected. (During testing, before the regulator is
+> fitted, the DEV-2 can run from USB with 12 V on the jack for the fans only.)
 
-## Setup
+## Install
+
+No secrets are built into the firmware, so anyone can install it.
+
+1. Open <https://cadejager.github.io/esp-cr-box/> in Chrome or Edge, plug the DEV-2
+   in over USB (12 V disconnected) and click **Install**.
+2. Give the box your Wi-Fi details, either way:
+   - Use the Wi-Fi prompt the installer shows after flashing (Improv over USB).
+   - Or join the open **CR-Box Hotspot** Wi-Fi network; its captive portal asks
+     for your network and password.
+3. Home Assistant discovers the box as `cr-box-xxxxxx`. In the ESPHome add-on
+   (Device Builder) click **Adopt**. Adopting writes a small local config that
+   pulls this repo's YAML from GitHub and adds your own API encryption key.
+
+After that the add-on owns the device. Updates come from the add-on over Wi-Fi:
+it shows the device as out of date after each release, and you click **Install**.
+The fan calibration survives power cycles. It may re-run after a firmware
+update, which takes about a minute and is fine.
+
+## Build it yourself
+
+For developers. ESPHome lives in a local venv; the pin matches CI.
 
 ```sh
-uv venv _venv && uv pip install --python _venv esphome
-cp secrets.yaml.example secrets.yaml   # then edit every value; secrets.yaml is gitignored
-_venv/bin/esphome run cr-box.yaml
+uv venv _venv && uv pip install --python _venv esphome==2026.11.2
+_venv/bin/esphome -s cr_fans_source components run cr-box.yaml
 ```
 
-`secrets.yaml` needs `wifi_ssid`, `wifi_password`, `fallback_password`, `api_key`
-and `ota_password`. The `api_key` in the example is a placeholder: generate your
-own 32-byte base64 key and paste it in.
-
-```sh
-openssl rand -base64 32
-```
-
-(ESPHome's API encryption docs describe the same format.) Add the device to HA
-with that key. The first flash is over USB; later `esphome run` uses OTA.
+`-s cr_fans_source components` builds the `cr_fans` code in this working tree. The
+configs load it from GitHub by default, which is what adopted devices use. Use
+`cr-box-factory.yaml` instead of `cr-box.yaml` for the image the web installer
+flashes (it adds Wi-Fi setup over USB and Bluetooth). Neither contains any
+secret. The first flash is over USB; adopt the device afterwards, or flash again
+over USB.
 
 ## Home Assistant entities
 
@@ -113,8 +130,8 @@ ctest --test-dir build/tests --output-on-failure
 ## Switching to Thread later
 
 All Wi-Fi specifics live in `packages/network-wifi.yaml` (the `wifi:` config, captive
-portal and the WiFi Signal sensor), included from `cr-box.yaml` as `packages: network:`.
-To move to Thread, write a package with an `openthread:` config, point that `!include`
-at it, and drop the Wi-Fi secrets you no longer use. Nothing else needs to change; the
+portal and the WiFi Signal sensor), included from `cr-box-core.yaml` as `packages: network:`.
+To move to Thread, write a package with an `openthread:` config and point that
+`!include` at it (`cr-box-core.yaml` includes it). Nothing else needs to change; the
 status LED uses the network-agnostic `network::is_connected()`. The C6 has one 2.4 GHz
 radio, so don't configure Wi-Fi and Thread together.
