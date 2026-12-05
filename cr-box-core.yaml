@@ -1,0 +1,348 @@
+substitutions:
+  name: cr-box
+  friendly_name: CR-Box
+  version: "1.0.0"
+  # Overridden with `-s cr_fans_source components` for local/CI builds.
+  cr_fans_source: github://cadejager/esp-cr-box@main
+
+esphome:
+  on_boot:
+    # Boot sequence: red, green, blue (~0.6 s each), then off. Skipped when the
+    # "Status LED" switch is off; boot_done is set either way.
+    - priority: -100
+      then:
+        - if:
+            condition:
+              switch.is_on: status_led_enabled
+            then:
+              - light.turn_on: {id: status_led, red: 100%, green: 0%, blue: 0%, brightness: 40%}
+              - delay: 0.6s
+              - light.turn_on: {id: status_led, red: 0%, green: 100%, blue: 0%, brightness: 40%}
+              - delay: 0.6s
+              - light.turn_on: {id: status_led, red: 0%, green: 0%, blue: 100%, brightness: 40%}
+              - delay: 0.6s
+              - light.turn_off: status_led
+        - lambda: id(boot_done) = true;
+
+esp32:
+  variant: esp32c6
+  flash_size: 8MB
+  framework:
+    type: esp-idf
+
+external_components:
+  - source: ${cr_fans_source}
+    components: [cr_fans]
+
+packages:
+  network: !include packages/network-wifi.yaml
+
+logger:
+
+safe_mode:
+
+api:
+
+ota:
+  - platform: esphome
+
+# PWM to fans 1-4 (4-wire fan PWM, 25 kHz), GPIO wired straight to fan pin 4.
+# Pins follow docs/protoboard-layout.md.
+output:
+  - platform: ledc
+    id: fan1_pwm
+    pin: GPIO18
+    frequency: 25000Hz
+    inverted: false
+  - platform: ledc
+    id: fan2_pwm
+    pin: GPIO21
+    frequency: 25000Hz
+    inverted: false
+  - platform: ledc
+    id: fan3_pwm
+    pin: GPIO22
+    frequency: 25000Hz
+    inverted: false
+  - platform: ledc
+    id: fan4_pwm
+    pin: GPIO23
+    frequency: 25000Hz
+    inverted: false
+
+sensor:
+  # These raw tachs are internal: they feed the fan controller. Home Assistant
+  # sees the gated copy sensors below instead.
+  # Tach: 2 pulses per revolution, so RPM = pulses/min x 0.5.
+  # Each tach has an external 10k pull-up to 3V3; the internal pull-up stays on
+  # only so an unpopulated channel reads 0 instead of floating.
+  - platform: pulse_meter
+    id: fan1_rpm
+    internal: true
+    pin:
+      number: GPIO14
+      mode:
+        input: true
+        pullup: true
+    internal_filter: 2ms
+    timeout: 2s
+    unit_of_measurement: RPM
+    accuracy_decimals: 0
+    filters:
+      - multiply: 0.5
+      - throttle_average: 1s
+  - platform: pulse_meter
+    id: fan2_rpm
+    internal: true
+    pin:
+      number: GPIO7
+      mode:
+        input: true
+        pullup: true
+    internal_filter: 2ms
+    timeout: 2s
+    unit_of_measurement: RPM
+    accuracy_decimals: 0
+    filters:
+      - multiply: 0.5
+      - throttle_average: 1s
+  - platform: pulse_meter
+    id: fan3_rpm
+    internal: true
+    pin:
+      number: GPIO6
+      mode:
+        input: true
+        pullup: true
+    internal_filter: 2ms
+    timeout: 2s
+    unit_of_measurement: RPM
+    accuracy_decimals: 0
+    filters:
+      - multiply: 0.5
+      - throttle_average: 1s
+  - platform: pulse_meter
+    id: fan4_rpm
+    internal: true
+    pin:
+      number: GPIO2
+      mode:
+        input: true
+        pullup: true
+    internal_filter: 2ms
+    timeout: 2s
+    unit_of_measurement: RPM
+    accuracy_decimals: 0
+    filters:
+      - multiply: 0.5
+      - throttle_average: 1s
+  - platform: copy
+    source_id: fan1_rpm
+    id: fan1_rpm_report
+    name: "Fan 1 RPM"
+    entity_category: diagnostic
+    # Shared gate: aliased (*fan_diag_gate) by the other Fan N RPM copies and
+    # the cr_fans Fan N PWM (duty) sensors below.
+    filters: &fan_diag_gate
+      - lambda: |-
+          if (!id(fan_diagnostics).state) return {};
+          return x;
+  - platform: copy
+    source_id: fan2_rpm
+    id: fan2_rpm_report
+    name: "Fan 2 RPM"
+    entity_category: diagnostic
+    filters: *fan_diag_gate
+  - platform: copy
+    source_id: fan3_rpm
+    id: fan3_rpm_report
+    name: "Fan 3 RPM"
+    entity_category: diagnostic
+    filters: *fan_diag_gate
+  - platform: copy
+    source_id: fan4_rpm
+    id: fan4_rpm_report
+    name: "Fan 4 RPM"
+    entity_category: diagnostic
+    filters: *fan_diag_gate
+  - platform: uptime
+    name: "Uptime"
+    entity_category: diagnostic
+
+text_sensor:
+  - platform: version
+    name: "ESPHome Version"
+    entity_category: diagnostic
+
+cr_fans:
+  id: cr
+  fans:
+    - output: fan1_pwm
+      rpm_sensor: fan1_rpm
+      rank:
+        name: "Fan 1 Rank"
+      duty:
+        name: "Fan 1 PWM"
+        filters: *fan_diag_gate
+    - output: fan2_pwm
+      rpm_sensor: fan2_rpm
+      rank:
+        name: "Fan 2 Rank"
+      duty:
+        name: "Fan 2 PWM"
+        filters: *fan_diag_gate
+    - output: fan3_pwm
+      rpm_sensor: fan3_rpm
+      rank:
+        name: "Fan 3 Rank"
+      duty:
+        name: "Fan 3 PWM"
+        filters: *fan_diag_gate
+    - output: fan4_pwm
+      rpm_sensor: fan4_rpm
+      rank:
+        name: "Fan 4 Rank"
+      duty:
+        name: "Fan 4 PWM"
+        filters: *fan_diag_gate
+  fans_detected:
+    name: "Fans Detected"
+  # The main speed entity: the fastest fan's RPM, reported on a >=10 RPM
+  # change or every 15 min.
+  fan_rpm:
+    name: "Fan RPM"
+    filters:
+      - or:
+          - delta: 9.5
+          - heartbeat: 15min
+
+fan:
+  - platform: template
+    id: purifier
+    name: "Air Purifier"
+    speed_count: 100
+    restore_mode: RESTORE_DEFAULT_OFF
+    on_state:
+      # x is the fan; off or 0% goes straight through as 0% duty.
+      - lambda: |-
+          id(cr).set_percent(x->state ? static_cast<float>(x->speed) : 0.0f);
+
+number:
+  - platform: template
+    id: gap
+    name: "Gap"
+    entity_category: config
+    unit_of_measurement: RPM
+    min_value: 50
+    max_value: 300
+    step: 5
+    initial_value: 75
+    optimistic: true
+    restore_value: true
+    on_value:
+      - lambda: id(cr).set_gaps(x, id(gap_increase).state);
+  - platform: template
+    id: gap_increase
+    name: "Gap increase"
+    entity_category: config
+    unit_of_measurement: RPM
+    min_value: 0
+    max_value: 100
+    step: 5
+    initial_value: 25
+    optimistic: true
+    restore_value: true
+    on_value:
+      - lambda: id(cr).set_gaps(id(gap).state, x);
+
+button:
+  - platform: template
+    name: "Recalibrate"
+    entity_category: config
+    on_press:
+      - lambda: id(cr).recalibrate();
+
+globals:
+  - id: boot_done
+    type: bool
+    initial_value: "false"
+  - id: led_color
+    type: int
+    initial_value: "0"  # 0 off, 1 blue, 2 amber, 3 red, 4 green
+
+light:
+  - platform: esp32_rmt_led_strip
+    id: status_led
+    internal: true
+    pin: GPIO3
+    num_leds: 1
+    chipset: WS2812
+    channel_colors: GRB
+    default_transition_length: 0s
+
+switch:
+  # Gates the per-fan RPM and PWM reports to Home Assistant (the controller
+  # always reads the raw tach sensors regardless).
+  - platform: template
+    name: "Fan Diagnostics"
+    id: fan_diagnostics
+    icon: mdi:fan-alert
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    entity_category: diagnostic
+  - platform: template
+    name: "Status LED"
+    id: status_led_enabled
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    entity_category: config
+
+# Problems always show: pulsing blue = calibrating, amber = Wi-Fi or HA
+# disconnected, red = no fans. When all is well the LED is solid green if the
+# "Status LED" switch is on, and off if it is off.
+interval:
+  - interval: 500ms
+    then:
+      - lambda: |-
+          if (!id(boot_done)) return;
+          int want = 0;
+          if (id(cr).state() == ::cr_fans::logic::State::Calibrating) want = 1;
+          else if (!network::is_connected() ||
+                   !api::global_api_server->is_connected()) want = 2;
+          else if (id(cr).state() == ::cr_fans::logic::State::Running &&
+                   id(cr).fans_detected() == 0) want = 3;
+          else if (id(status_led_enabled).state) want = 4;
+          // Calibrating pulses: toggle each tick.
+          if (want == 1 && id(led_color) == 1) want = 0;
+          if (want == id(led_color)) return;
+          id(led_color) = want;
+          auto call = id(status_led).make_call();
+          call.set_transition_length(0);
+          if (want == 0) {
+            call.set_state(false);
+          } else {
+            call.set_state(true);
+            call.set_brightness(0.4f);
+            if (want == 1) call.set_rgb(0.0f, 0.0f, 1.0f);
+            else if (want == 2) call.set_rgb(1.0f, 0.5f, 0.0f);
+            else if (want == 3) call.set_rgb(1.0f, 0.0f, 0.0f);
+            else call.set_rgb(0.0f, 1.0f, 0.0f);
+          }
+          call.perform();
+
+binary_sensor:
+  - platform: gpio
+    id: bt_button
+    pin:
+      number: GPIO9
+      ignore_strapping_warning: true  # the board's own boot button
+      inverted: true
+      mode:
+        input: true
+        pullup: true
+    internal: true
+    on_multi_click:
+      - timing:
+          - ON for at least 5s
+        then:
+          - lambda: id(cr).recalibrate();

@@ -1,0 +1,19 @@
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+  name_add_mac_suffix: true
+  project:
+    name: cadejager.cr-box
+    version: ${version}
+
+dashboard_import:
+  package_import_url: github://cadejager/esp-cr-box/cr-box.yaml@main
+  import_full_config: false
+
+packages:
+  core: !include cr-box-core.yaml
+
+improv_serial:
+
+esp32_improv:
+  authorizer: none
