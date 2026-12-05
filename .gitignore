@@ -1,0 +1,5 @@
+secrets.yaml
+.esphome/
+build/
+_*
+!__init__.py
