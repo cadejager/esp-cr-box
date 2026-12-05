@@ -215,9 +215,9 @@ the fans. Unplug everything before each soldering session.
    - 3.3 V at J1.
 7. Confirm all fans run on 12 V alone.
 
-> **Warning: once U1 is fitted, never connect USB-C to the DEV-2.** D1 stops USB from
-> back-feeding the regulator, but treat "no USB" as the rule anyway. Do all firmware
-> updates over Wi-Fi (OTA).
+> **Warning: once U1 is fitted, only connect USB-C with the 12 V supply disconnected.**
+> D1 stops USB from back-feeding the regulator, but never have both connected. Once the
+> box is adopted, normal updates come over Wi-Fi from the ESPHome add-on.
 
 ## 5. Common mistakes
 

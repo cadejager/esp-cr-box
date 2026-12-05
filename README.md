@@ -52,28 +52,79 @@ channel reads 0 instead of floating.
 **Power:** 12 V adapter -> every fan's pin 2 and the R-78E5.0 regulator input.
 Regulator output -> 1N5817 Schottky diode -> DEV-2 `5V` pin. Common ground everywhere.
 
-> **Warning: once the regulator is fitted, never plug in USB-C.** The regulator
-> and diode go in last, after testing (the DEV-2 runs from USB during testing,
-> with 12 V on the jack for the fans only). After that, update over Wi-Fi (OTA).
+> **Warning: USB and 12 V.** Flash over USB only with the 12 V supply
+> disconnected. Once the regulator is fitted, the 5 V rail is live whenever 12 V
+> is on, so never have both connected. (During testing, before the regulator is
+> fitted, the DEV-2 can run from USB with 12 V on the jack for the fans only.)
 
-## Setup
+## Install
+
+No secrets are built into the firmware, so anyone can install it.
+
+1. Open <https://cadejager.github.io/esp-cr-box/> in Chrome or Edge, plug the DEV-2
+   in over USB (12 V disconnected) and click **Install**.
+2. Give the box your Wi-Fi details with Improv, either way:
+   - Use the Wi-Fi prompt the installer shows after flashing (Improv over USB).
+   - Or in Home Assistant: a box with no Wi-Fi shows up as an **Improv via BLE**
+     discovery (HA needs Bluetooth: a built-in adapter or a Bluetooth proxy in
+     range). Open it and enter your network and password.
+   There is no fallback hotspot.
+3. Home Assistant discovers the box as `cr-box-xxxxxx`. In the ESPHome add-on
+   (Device Builder) click **Adopt**. Adopting writes a small local config that
+   pulls this repo's YAML from GitHub and adds your own API encryption key.
+
+After that the add-on owns the device. Updates come from the add-on over Wi-Fi:
+after a CR-Box release, click **Install** on the device in the ESPHome add-on to
+rebuild from `main`. The add-on also offers updates when ESPHome itself updates.
+The fan calibration survives power cycles. It may re-run after a firmware
+update, which takes about a minute and is fine.
+
+### Upgrading a box flashed with an older build
+
+Flash the new image once over USB (12 V disconnected), or use the installer. Wi-Fi
+details entered earlier are wiped, so re-enter them with Improv. The
+box appears in HA as a new `cr-box-xxxxxx` device: adopt it in the ESPHome add-on
+and remove the old device entry. A recalibration may run (loud, about a minute);
+that is expected.
+
+Because it is a new device, entity IDs change (for example
+`sensor.cr_box_xxxxxx_fan_rpm`), so HA automations and dashboards that reference
+the old IDs break and history splits. Workaround: delete the old device first, then
+rename the new entities back to the old IDs in HA (or update your automations).
+
+### Security tip
+
+Before adoption the API is unencrypted and OTA has no password (same as Apollo's
+firmware); adopting adds an encryption key. You can harden the adopted config with
+`ota: - platform: esphome` plus a `password:`. While the box has no working Wi-Fi,
+anyone in Bluetooth range can give it Wi-Fi details over Improv (no button press
+needed, same as Apollo).
+
+### Changing Wi-Fi later
+
+If the box loses Wi-Fi (new router, new password), Improv over Bluetooth starts
+again by itself, so it shows up in Home Assistant as an **Improv via BLE**
+discovery and you can enter the new details there. An adopted box's Wi-Fi also lives
+in its add-on config: give the box the new network over Improv so it can connect,
+then update the Wi-Fi secrets in the add-on and click **Install** so the two match.
+Without Bluetooth in HA, re-run the web installer over USB and use its Wi-Fi
+prompt.
+
+## Build it yourself
+
+For developers. ESPHome lives in a local venv; the pin matches CI.
 
 ```sh
-uv venv _venv && uv pip install --python _venv esphome
-cp secrets.yaml.example secrets.yaml   # then edit every value; secrets.yaml is gitignored
-_venv/bin/esphome run cr-box.yaml
+uv venv _venv && uv pip install --python _venv esphome==2026.11.2
+_venv/bin/esphome -s cr_fans_source components run cr-box.yaml
 ```
 
-`secrets.yaml` needs `wifi_ssid`, `wifi_password`, `fallback_password`, `api_key`
-and `ota_password`. The `api_key` in the example is a placeholder: generate your
-own 32-byte base64 key and paste it in.
-
-```sh
-openssl rand -base64 32
-```
-
-(ESPHome's API encryption docs describe the same format.) Add the device to HA
-with that key. The first flash is over USB; later `esphome run` uses OTA.
+`-s cr_fans_source components` builds the `cr_fans` code in this working tree. The
+configs load it from GitHub by default, which is what adopted devices use. Use
+`cr-box-factory.yaml` instead of `cr-box.yaml` for the image the web installer
+flashes (it adds Wi-Fi setup over USB and Bluetooth). Neither contains any
+secret. The first flash is over USB; adopt the device afterwards, or flash again
+over USB.
 
 ## Home Assistant entities
 
@@ -87,6 +138,9 @@ with that key. The first flash is over USB; later `esphome run` uses OTA.
 - Configuration: **Gap** (RPM, 50-300, default 75), **Gap increase** (RPM, 0-100,
   default 25), **Recalibrate** (a 5 s press of the BT button does the same), and
   **Status LED** (default off). Gaps are tunable live and restored after reboot.
+  **Log Level** starts at INFO after every boot; set it to DEBUG to get a line
+  every 5 s with each fan's duty and RPM (view it under **Logs** for the device
+  in the ESPHome add-on).
 - Diagnostic: **Fan 1-4 Rank**, **Fans Detected**, WiFi Signal, Uptime and
   ESPHome Version.
 
@@ -94,11 +148,6 @@ Status LED: problems always show, whatever the switch says: pulsing blue while
 calibrating, amber when Wi-Fi or the HA API is down, red when no fans are found.
 With nothing wrong it is solid green if the **Status LED** switch is on, off if
 it is off. With the switch on it also shows a red-green-blue check at boot.
-
-### Before final release
-
-Consider dropping the 5 s DEBUG duty/RPM log line in `cr_fans.cpp` (or setting
-`logger: level: INFO`).
 
 ## Host tests
 
@@ -112,9 +161,11 @@ ctest --test-dir build/tests --output-on-failure
 
 ## Switching to Thread later
 
-All Wi-Fi specifics live in `packages/network-wifi.yaml` (the `wifi:` config, captive
-portal and the WiFi Signal sensor), included from `cr-box.yaml` as `packages: network:`.
-To move to Thread, write a package with an `openthread:` config, point that `!include`
-at it, and drop the Wi-Fi secrets you no longer use. Nothing else needs to change; the
+All Wi-Fi specifics live in `packages/network-wifi.yaml` (the `wifi:` config, Improv
+over Bluetooth and the WiFi Signal sensor), included from `cr-box-core.yaml` as `packages: network:`.
+To move to Thread, write a package with an `openthread:` config and point that
+`!include` at it (`cr-box-core.yaml` includes it). Nothing else needs to change; the
 status LED uses the network-agnostic `network::is_connected()`. The C6 has one 2.4 GHz
-radio, so don't configure Wi-Fi and Thread together.
+radio, so don't configure Wi-Fi and Thread together. The factory image's
+`improv_serial` is Wi-Fi-only and lives in `cr-box-factory.yaml`, so remove or
+replace it for Thread.
