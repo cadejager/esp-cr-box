@@ -20,10 +20,10 @@ Hardware bring-up checklist: `docs/bringup.md`.
 
 | Fan | PWM GPIO | Tach GPIO |
 |-----|-----------------------|-----------|
-| 1   | GPIO19   | GPIO18    |
+| 1   | GPIO23   | GPIO22    |
 | 2   | GPIO21   | GPIO20    |
-| 3   | GPIO6    | GPIO22    |
-| 4   | GPIO2    | GPIO23    |
+| 3   | GPIO2    | GPIO19    |
+| 4   | GPIO6    | GPIO18    |
 
 Other pins: onboard RGB LED on GPIO3, BT button on GPIO9.
 
