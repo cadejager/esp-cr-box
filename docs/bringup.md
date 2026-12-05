@@ -52,6 +52,19 @@ Stops at 0 %?  Fan 1: yes  Fan 2: yes
 Lowest duty at which each fan starts (calibration): Fan 1 9 %, Fan 2 9 %
 (saved minimum 10 % each, with the +1 % margin)
 
-## 4. Notes / follow-ups
+## 4. Reporting (Fan Diagnostics switch)
+
+Flashed over USB; the config change wiped Wi-Fi credentials, so the board is
+offline from HA until they are re-entered. Only USB logs were observable.
+
+| # | Check | Result | Notes |
+|---|-------|--------|-------|
+| 1 | Switch off at boot (fresh install): fans still ranked/calibrated and gap-controlled | Pass | No calibration was needed (saved ranking kept, same preference key). Booting -> Running; 5 s `cr_fans` log shows F1 ~915 / F2 ~980 RPM, F3/F4 0 (unpopulated). No `[sensor]` publish lines for Fan N RPM, Fan N PWM or Fan RPM appeared in 60 s of log (no API client connected, so nothing is published) |
+| 2 | Switch toggled on while running: Fan N RPM appears within ~2 s; PWM on its next change | Not yet run | Needs HA (Wi-Fi offline): toggle the switch and watch the Fan 1-4 RPM / PWM entities |
+| 3 | Fan stops (HA off): Fan RPM drops to 0 promptly, not after 15 min | Not yet run | Needs HA: set Air Purifier off and watch the Fan RPM entity |
+| 4 | Unpopulated channel (fan 3/4): copy sensors stay at 0 / don't error with switch on | Not yet run | Needs HA with the switch on. Log shows F3/F4 reading 0 rpm without errors |
+| 5 | HA history carry-over: entity object IDs still `sensor.cr_box_fan_1_rpm` etc. | Not yet run | Expected: names are unchanged, so IDs are too. Confirm in HA |
+
+## 5. Notes / follow-ups
 
 ____________________________________________________________
