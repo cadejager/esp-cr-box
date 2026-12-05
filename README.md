@@ -156,5 +156,5 @@ To move to Thread, write a package with an `openthread:` config and point that
 `!include` at it (`cr-box-core.yaml` includes it). Nothing else needs to change; the
 status LED uses the network-agnostic `network::is_connected()`. The C6 has one 2.4 GHz
 radio, so don't configure Wi-Fi and Thread together. The factory image's
-`improv_serial` and `esp32_improv` are Wi-Fi-only and live in `cr-box-factory.yaml`,
+`improv_serial` and `improv_ble` are Wi-Fi-only and live in `cr-box-factory.yaml`,
 so remove or replace them for Thread.

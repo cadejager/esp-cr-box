@@ -26,7 +26,7 @@ duty while on. All "when to run" logic lives in HA automations, not here.
 |---|---|
 | `cr-box-core.yaml` | Everything shared: `version`, pins, sensors, HA entities, status LED logic, `cr_fans` source |
 | `cr-box.yaml` | Normal image (what adopted devices build): name, `project:`, `dashboard_import`, includes core |
-| `cr-box-factory.yaml` | Factory image (what the web installer flashes): normal plus `improv_serial` and `esp32_improv` |
+| `cr-box-factory.yaml` | Factory image (what the web installer flashes): normal plus `improv_serial` and `improv_ble` |
 | `packages/network-wifi.yaml` | All networking. Swap this one file to move to Thread |
 | `components/cr_fans/fan_logic.*` | Pure maths: gaps, follower step, ranking, `map_percent` |
 | `components/cr_fans/fan_supervisor.*` | Pure state machine: Booting, Calibrating (Rank, Stop, Search), Running |
