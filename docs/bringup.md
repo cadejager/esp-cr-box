@@ -91,7 +91,7 @@ on `@feat/thread-image`.
 | 2 | The box joins Thread and HA controls it (fans respond to speed changes) | Pass (2026-12-05) | Connected within a few minutes; control from HA worked |
 | 3 | A second add-on **Install** uploads over Thread through the border router | Pass (2026-12-05) | Update over Thread worked |
 | 4 | **Thread Role** shows `router` (or `child` if the mesh has enough routers), never `detached` | Pass (2026-12-05) | `router`, steady |
-| 5 | No Wi-Fi or Bluetooth entities or discoveries (no WiFi Signal, no Improv via BLE) | | |
+| 5 | No Wi-Fi or Bluetooth entities or discoveries (no WiFi Signal, no Improv via BLE) | Pass (2026-12-05) | None seen in HA by the owner |
 
 ## 7. Notes / follow-ups
 
