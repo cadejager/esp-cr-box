@@ -79,6 +79,20 @@ Checks for the web installer, Wi-Fi setup and adoption. Record pass/fail and not
 | 5 | After adopting, clicking **Install** on the device in the add-on rebuilds from `main` and updates it over Wi-Fi (note whether the add-on flags an update by itself; it should only on ESPHome updates, not CR-Box releases) | Pass (2026-12-05) | Install over Wi-Fi from the add-on built from `main` (so the add-on cloned the SHA-256 repo) and the box reconnected |
 | 6 | Calibration re-running after the update is acceptable (about a minute); fans end up Running with the same ranking or a fresh one | Pass (2026-12-05) | Add-on Install over Wi-Fi (OTA): box rebooted, "Loaded saved ranking: 2 fan(s)", Booting -> Running in 10 s with no recalibration; also kept across the earlier USB flashes from factory to normal image |
 
-## 6. Notes / follow-ups
+## 6. Thread image
+
+Switching an adopted box from Wi-Fi to `cr-box-thread.yaml` in the add-on (README,
+"Switching to Thread"). Tested on PR #6 with the package URL and `cr_fans_source`
+on `@feat/thread-image`.
+
+| # | Check | Result | Notes |
+|---|-------|--------|-------|
+| 1 | Add-on **Install** (wireless, last upload over Wi-Fi) builds the Thread image with `thread_tlv` from the add-on's secrets and no `wifi:` block | Pass (2026-12-05) | Bathroom Purifier; built and uploaded over Wi-Fi, then rebooted onto Thread |
+| 2 | The box joins Thread and HA controls it (fans respond to speed changes) | Pass (2026-12-05) | Connected within a few minutes; control from HA worked |
+| 3 | A second add-on **Install** uploads over Thread through the border router | Pass (2026-12-05) | Update over Thread worked |
+| 4 | **Thread Role** shows `router` (or `child` if the mesh has enough routers), never `detached` | Pass (2026-12-05) | `router`, steady |
+| 5 | No Wi-Fi or Bluetooth entities or discoveries (no WiFi Signal, no Improv via BLE) | | |
+
+## 7. Notes / follow-ups
 
 ____________________________________________________________
