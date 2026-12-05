@@ -1,11 +1,13 @@
 # Wi-Fi networking for cr-box. Swap this package to change how the device connects.
-# No credentials here: they are entered via Improv (factory image), the fallback
-# hotspot, or supplied by the Home Assistant ESPHome add-on after adoption.
+# No credentials and no fallback hotspot: Wi-Fi is set over Improv (Bluetooth from
+# Home Assistant, or USB from the web installer), or supplied by the Home
+# Assistant ESPHome add-on after adoption. Improv over Bluetooth is in every image
+# and restarts by itself whenever Wi-Fi is lost, so a changed network can be
+# re-entered from HA.
 wifi:
-  ap:
-    ssid: "CR-Box Hotspot"
 
-captive_portal:
+improv_ble:
+  authorizer: none
 
 sensor:
   - platform: wifi_signal

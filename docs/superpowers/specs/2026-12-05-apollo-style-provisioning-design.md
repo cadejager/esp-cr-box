@@ -20,6 +20,11 @@ The owner wants this so other people can build a CR-Box from this repo. It also
 fixes their own maintenance: the dev machine can't reach the board over the
 network, but HA can, so adoption gives working OTA updates.
 
+> **Update (owner decision, 2026-12-05, after implementation):** the fallback
+> hotspot and captive portal are removed. Wi-Fi is set only through Improv:
+> `improv_ble` moves into `packages/network-wifi.yaml` (every image) and
+> `improv_serial` stays factory-only. Mentions of the hotspot below are historical.
+
 ## Goals
 
 - Two firmware images built from shared config, like Apollo:

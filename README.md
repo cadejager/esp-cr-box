@@ -63,10 +63,12 @@ No secrets are built into the firmware, so anyone can install it.
 
 1. Open <https://cadejager.github.io/esp-cr-box/> in Chrome or Edge, plug the DEV-2
    in over USB (12 V disconnected) and click **Install**.
-2. Give the box your Wi-Fi details, either way:
+2. Give the box your Wi-Fi details with Improv, either way:
    - Use the Wi-Fi prompt the installer shows after flashing (Improv over USB).
-   - Or join the open **CR-Box Hotspot** Wi-Fi network; its captive portal asks
-     for your network and password.
+   - Or in Home Assistant: a box with no Wi-Fi shows up as an **Improv via BLE**
+     discovery (HA needs Bluetooth: a built-in adapter or a Bluetooth proxy in
+     range). Open it and enter your network and password.
+   There is no fallback hotspot.
 3. Home Assistant discovers the box as `cr-box-xxxxxx`. In the ESPHome add-on
    (Device Builder) click **Adopt**. Adopting writes a small local config that
    pulls this repo's YAML from GitHub and adds your own API encryption key.
@@ -80,7 +82,7 @@ update, which takes about a minute and is fine.
 ### Upgrading a box flashed with an older build
 
 Flash the new image once over USB (12 V disconnected), or use the installer. Wi-Fi
-details entered earlier are wiped, so re-enter them via the hotspot or Improv. The
+details entered earlier are wiped, so re-enter them with Improv. The
 box appears in HA as a new `cr-box-xxxxxx` device: adopt it in the ESPHome add-on
 and remove the old device entry. A recalibration may run (loud, about a minute);
 that is expected.
@@ -94,8 +96,19 @@ rename the new entities back to the old IDs in HA (or update your automations).
 
 Before adoption the API is unencrypted and OTA has no password (same as Apollo's
 firmware); adopting adds an encryption key. You can harden the adopted config with
-`ota: - platform: esphome` plus a `password:`, and `wifi: ap: password:`. The open
-hotspot reappears whenever Wi-Fi drops.
+`ota: - platform: esphome` plus a `password:`. While the box has no working Wi-Fi,
+anyone in Bluetooth range can give it Wi-Fi details over Improv (no button press
+needed, same as Apollo).
+
+### Changing Wi-Fi later
+
+If the box loses Wi-Fi (new router, new password), Improv over Bluetooth starts
+again by itself, so it shows up in Home Assistant as an **Improv via BLE**
+discovery and you can enter the new details there. An adopted box's Wi-Fi also lives
+in its add-on config: give the box the new network over Improv so it can connect,
+then update the Wi-Fi secrets in the add-on and click **Install** so the two match.
+Without Bluetooth in HA, re-run the web installer over USB and use its Wi-Fi
+prompt.
 
 ## Build it yourself
 
@@ -148,11 +161,11 @@ ctest --test-dir build/tests --output-on-failure
 
 ## Switching to Thread later
 
-All Wi-Fi specifics live in `packages/network-wifi.yaml` (the `wifi:` config, captive
-portal and the WiFi Signal sensor), included from `cr-box-core.yaml` as `packages: network:`.
+All Wi-Fi specifics live in `packages/network-wifi.yaml` (the `wifi:` config, Improv
+over Bluetooth and the WiFi Signal sensor), included from `cr-box-core.yaml` as `packages: network:`.
 To move to Thread, write a package with an `openthread:` config and point that
 `!include` at it (`cr-box-core.yaml` includes it). Nothing else needs to change; the
 status LED uses the network-agnostic `network::is_connected()`. The C6 has one 2.4 GHz
 radio, so don't configure Wi-Fi and Thread together. The factory image's
-`improv_serial` and `improv_ble` are Wi-Fi-only and live in `cr-box-factory.yaml`,
-so remove or replace them for Thread.
+`improv_serial` is Wi-Fi-only and lives in `cr-box-factory.yaml`, so remove or
+replace it for Thread.

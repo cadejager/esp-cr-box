@@ -15,5 +15,3 @@ packages:
 
 improv_serial:
 
-improv_ble:
-  authorizer: none

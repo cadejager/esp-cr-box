@@ -80,10 +80,13 @@ and, if the board is attached, flash it and read the log.
 
 - **Flash over USB only.** The board is on a different network from the dev
   machine, so OTA can't reach it. Don't try to "fix" that.
-- **No Wi-Fi credentials are compiled in.** Credentials entered through the
-  hotspot or Improv are keyed on the config hash, so a YAML change may wipe them.
-  This is expected and the owner re-enters them; mention it after a flash, don't
-  work around it. Adopted devices get Wi-Fi from the add-on config instead.
+- **No Wi-Fi credentials and no fallback hotspot (owner decision).** Wi-Fi is set
+  only through Improv: over Bluetooth from HA (`improv_ble`, in every image via
+  `packages/network-wifi.yaml`; it restarts by itself when Wi-Fi is lost) or over
+  USB from the installer (`improv_serial`, factory image only). With no networks
+  in the config, ESPHome stores Improv credentials under a fixed key, so they
+  survive flashes of these images. Adopted devices get Wi-Fi from the add-on
+  config instead. Don't add an `ap:`/`captive_portal` back without the owner.
 - Never read, print or commit `secrets.yaml` (gitignored; nothing uses it now, but
   the owner's old local copy may exist); never read flash to recover credentials.
 - **Read logs into a file.** Piped `esphome logs` output gets lost under
