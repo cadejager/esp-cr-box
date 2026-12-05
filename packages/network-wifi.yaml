@@ -7,3 +7,8 @@ wifi:
     password: !secret fallback_password
 
 captive_portal:
+
+sensor:
+  - platform: wifi_signal
+    name: "WiFi Signal"
+    entity_category: diagnostic

@@ -93,10 +93,9 @@ ctest --test-dir build/tests --output-on-failure
 
 ## Switching to Thread later
 
-Networking lives in `packages/network-wifi.yaml`, included from `cr-box.yaml`
-as `packages: network:`. To move to Thread, add a package with an `openthread:`
-config, point that `!include` at it, and drop the Wi-Fi secrets you no longer use.
-The C6 has one 2.4 GHz radio, so don't configure Wi-Fi and Thread together.
-One more place mentions Wi-Fi: the status LED lambda in `cr-box.yaml` calls
-`wifi::global_wifi_component`, which won't exist without Wi-Fi, so adjust that
-check as well.
+All Wi-Fi specifics live in `packages/network-wifi.yaml` (the `wifi:` config, captive
+portal and the WiFi Signal sensor), included from `cr-box.yaml` as `packages: network:`.
+To move to Thread, write a package with an `openthread:` config, point that `!include`
+at it, and drop the Wi-Fi secrets you no longer use. Nothing else needs to change; the
+status LED uses the network-agnostic `network::is_connected()`. The C6 has one 2.4 GHz
+radio, so don't configure Wi-Fi and Thread together.

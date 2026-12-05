@@ -131,9 +131,6 @@ sensor:
       - sliding_window_moving_average:
           window_size: 4
           send_every: 1
-  - platform: wifi_signal
-    name: "WiFi Signal"
-    entity_category: diagnostic
   - platform: uptime
     name: "Uptime"
     entity_category: diagnostic
@@ -243,7 +240,7 @@ interval:
           int want = 0;
           if (!id(status_led_enabled).state) want = 0;
           else if (id(cr).state() == ::cr_fans::logic::State::Calibrating) want = 1;
-          else if (!wifi::global_wifi_component->is_connected() ||
+          else if (!network::is_connected() ||
                    !api::global_api_server->is_connected()) want = 2;
           else if (id(cr).state() == ::cr_fans::logic::State::Running &&
                    id(cr).fans_detected() == 0) want = 3;
