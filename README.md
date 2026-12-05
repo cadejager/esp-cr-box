@@ -5,12 +5,17 @@ fans in a Corsi-Rosenthal air purifier box. Home Assistant (HA) sets one speed
 percentage for the whole box. The device keeps each fan at a deliberately
 different RPM so identical fans don't produce an audible beat ("wub-wub"):
 
-- On first boot it calibrates (all fans at 100 %) and ranks the fans by top speed.
-  The ranking is saved, so ordinary reboots do not recalibrate.
+- On first boot it calibrates: all fans at 100 % to rank them by top speed, then
+  all stopped and raised 1 % at a time to find the lowest duty each fan starts at
+  (+1 % margin). The ranking and minimums are saved, so ordinary reboots do not
+  recalibrate. A full calibration takes about a minute.
+- HA 1-100 % maps onto each fan's minimum-100 % duty, so 1 % runs every fan at
+  its minimum. While the purifier is on, no fan drops below its minimum, even if
+  that breaks the RPM gaps. Off (0 %) is still 0 % duty.
 - The fastest fan leads at the HA percentage. Each other fan chases the measured
   RPM of the fan ranked above it, minus a fixed gap (default 75 RPM, growing by
   25 RPM per rank).
-- With 0-4 fans connected it runs without errors. 0 % from HA means 0 % duty.
+- With 0-4 fans connected it runs without errors.
 - All "when to run" logic stays in HA automations.
 
 Design: `docs/superpowers/specs/2026-12-04-esphome-fan-controller-design.md`.
@@ -71,17 +76,26 @@ with that key. The first flash is over USB; later `esphome run` uses OTA.
 ## Home Assistant entities
 
 - `fan` **Air Purifier**: the single speed control (0-100 %), restored after reboot.
-- `number` **Gap** (RPM, 50-300, default 75) and **Gap increase** (RPM, 0-100,
-  default 25): tunable live from HA, no reflash. They are restored after reboot.
-- `button` **Recalibrate**. A 5 s press of the BT button does the same.
-- `switch` **Status LED**: turns the status LED on or off. It is a config entity,
-  so it is under the device's configuration section in HA.
-- Sensors: **Fan 1-4 RPM**, **Fan 1-4 Rank**, **Fans Detected**, plus diagnostics
-  (WiFi Signal, Uptime, ESPHome Version).
+- `sensor` **Fan RPM**: the fastest fan's RPM.
+- Sensors **Fan 1-4 RPM**: each fan's tach reading.
+- Configuration: **Gap** (RPM, 50-300, default 75), **Gap increase** (RPM, 0-100,
+  default 25), **Recalibrate** (a 5 s press of the BT button does the same), and
+  **Status LED** (default off). Gaps are tunable live and restored after reboot.
+- Diagnostic: **Fan 1-4 Rank**, **Fan 1-4 PWM** (the duty actually sent, to spot
+  oscillation), **Fans Detected**, WiFi Signal, Uptime, ESPHome Version.
 
-The status LED is off in normal operation. It shows a boot sequence (red, green,
-blue), pulses blue while calibrating, is amber when Wi-Fi or the HA API is down,
-and is red when no fans are detected.
+Status LED: problems always show, whatever the switch says: pulsing blue while
+calibrating, amber when Wi-Fi or the HA API is down, red when no fans are found.
+With nothing wrong it is solid green if the **Status LED** switch is on, off if
+it is off. With the switch on it also shows a red-green-blue check at boot.
+
+### Before final release
+
+Everything is enabled for bring-up. Before release, add
+`disabled_by_default: true` to **Fan 1-4 RPM**, **Fan 1-4 PWM** and **Fan 1-4
+Rank**, so **Fan RPM** is the only speed sensor on by default. Also consider
+dropping the 5 s DEBUG duty/RPM log line in `cr_fans.cpp` (or setting
+`logger: level: INFO`).
 
 ## Host tests
 

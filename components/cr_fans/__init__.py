@@ -1,7 +1,7 @@
 import esphome.codegen as cg
 from esphome.components import output, sensor
 import esphome.config_validation as cv
-from esphome.const import CONF_ID, CONF_OUTPUT
+from esphome.const import CONF_ID, CONF_OUTPUT, ENTITY_CATEGORY_DIAGNOSTIC
 
 DEPENDENCIES = ["output", "sensor"]
 
@@ -9,6 +9,8 @@ CONF_FANS = "fans"
 CONF_RPM_SENSOR = "rpm_sensor"
 CONF_RANK = "rank"
 CONF_FANS_DETECTED = "fans_detected"
+CONF_DUTY = "duty"
+CONF_FAN_RPM = "fan_rpm"
 
 MAX_FANS = 4
 
@@ -24,6 +26,14 @@ FAN_SCHEMA = cv.Schema(
         cv.Optional(CONF_RANK): sensor.sensor_schema(
             icon="mdi:sort-numeric-ascending",
             accuracy_decimals=0,
+            entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+        ),
+        # PWM duty actually sent to the fan, in percent.
+        cv.Optional(CONF_DUTY): sensor.sensor_schema(
+            unit_of_measurement="%",
+            icon="mdi:square-wave",
+            accuracy_decimals=1,
+            entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
         ),
     }
 )
@@ -37,6 +47,14 @@ CONFIG_SCHEMA = cv.Schema(
         cv.Optional(CONF_FANS_DETECTED): sensor.sensor_schema(
             icon="mdi:fan",
             accuracy_decimals=0,
+            entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+        ),
+        # RPM of the fastest fan right now.
+        cv.Optional(CONF_FAN_RPM): sensor.sensor_schema(
+            unit_of_measurement="RPM",
+            icon="mdi:fan",
+            accuracy_decimals=0,
+            state_class="measurement",
         ),
     }
 ).extend(cv.COMPONENT_SCHEMA)
@@ -52,8 +70,15 @@ async def to_code(config):
         rank = cg.nullptr
         if CONF_RANK in fan:
             rank = await sensor.new_sensor(fan[CONF_RANK])
-        cg.add(var.add_fan(out, rpm, rank))
+        duty = cg.nullptr
+        if CONF_DUTY in fan:
+            duty = await sensor.new_sensor(fan[CONF_DUTY])
+        cg.add(var.add_fan(out, rpm, rank, duty))
 
     if CONF_FANS_DETECTED in config:
         sens = await sensor.new_sensor(config[CONF_FANS_DETECTED])
         cg.add(var.set_fans_detected_sensor(sens))
+
+    if CONF_FAN_RPM in config:
+        sens = await sensor.new_sensor(config[CONF_FAN_RPM])
+        cg.add(var.set_fan_rpm_sensor(sens))

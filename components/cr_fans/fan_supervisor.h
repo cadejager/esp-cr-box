@@ -16,6 +16,7 @@ struct Ranking {
   uint8_t order[kMaxFans];
   uint8_t count;
   uint8_t mask;
+  uint8_t min_duty[kMaxFans];  // lowest duty (%) the fan reliably starts at; 0 = none/unknown
 };
 
 struct Timing {
@@ -23,6 +24,13 @@ struct Timing {
   uint32_t average_ms = 5000;
   uint32_t tick_ms = 2000;
   float presence_rpm = 200.0f;
+  // Minimum-duty search (after ranking): stop the fans, then raise duty 1 % per step
+  // until each fan starts.
+  uint32_t stop_timeout_ms = 30000;  // a fan still turning after this never stops: min 0
+  uint32_t search_step_ms = 3000;
+  float spin_rpm = 50.0f;            // above this the fan is turning
+  float search_cap_pct = 50.0f;      // a fan that hasn't started by here gets this as its min
+  float min_margin_pct = 1.0f;       // added to the starting duty found
 };
 
 class Supervisor {
@@ -43,7 +51,13 @@ class Supervisor {
   bool take_ranking_to_save(Ranking *out);
 
  private:
+  enum class CalPhase : uint8_t { Rank, Stop, Search };
+
   void set_all_duties(float v);
+  void set_run_duties();           // every channel to map_percent(percent_, its minimum)
+  float run_duty(int ch) const;
+  float floor_duty(int ch) const;  // lowest duty allowed while running
+  void finish_calibration(uint32_t now_ms);
   void start_calibration(uint32_t now_ms);
   void update_booting(uint32_t now_ms, const RpmArray &rpm);
   void update_calibrating(uint32_t now_ms, const RpmArray &rpm);
@@ -61,6 +75,9 @@ class Supervisor {
   uint32_t last_tick_ms_ = 0;
   RpmArray sum_{};
   uint32_t samples_ = 0;
+  CalPhase cal_phase_ = CalPhase::Rank;
+  uint8_t search_pending_ = 0;  // channels whose minimum is not found yet
+  float search_duty_ = 0.0f;
   bool save_pending_ = false;
 };
 

@@ -1,3 +1,4 @@
+#include <array>
 #include <optional>
 
 #include "check.h"
@@ -9,6 +10,25 @@ static void run(Supervisor &s, uint32_t from_ms, uint32_t to_ms, const RpmArray 
   for (uint32_t t = from_ms; t <= to_ms; t += 100)
     s.update(t, rpm);
 }
+
+
+// Simulated fans: fan i spins at scale[i] * duty RPM once duty >= start[i] %, else 0.
+struct FanSim {
+  std::array<float, kMaxFans> start{};
+  std::array<float, kMaxFans> scale{};
+  RpmArray rpm(const DutyArray &d) const {
+    RpmArray r{};
+    for (int i = 0; i < kMaxFans; i++)
+      r[i] = (scale[i] > 0 && d[i] > 0 && d[i] >= start[i]) ? scale[i] * d[i] : 0.0f;
+    return r;
+  }
+};
+static void run_sim(Supervisor &s, uint32_t from_ms, uint32_t to_ms, const FanSim &sim) {
+  for (uint32_t t = from_ms; t <= to_ms; t += 100)
+    s.update(t, sim.rpm(s.duties()));
+}
+// Fan 0 starts at 12 %, fan 1 (the faster one) at 8 %; fans 2-3 absent.
+static const FanSim kTwoFans{{12, 8, 0, 0}, {14.8f, 15.1f, 0, 0}};
 
 static Supervisor running_with(std::initializer_list<uint8_t> order, float pct) {
   Ranking r{};
@@ -28,18 +48,18 @@ static Supervisor running_with(std::initializer_list<uint8_t> order, float pct) 
 
 TEST(no_saved_ranking_calibrates_and_ranks) {
   Supervisor s; s.set_percent(30); s.begin(0, std::nullopt);
-  run(s, 0, 10000, {600, 620, 0, 0});           // boot spin-up
+  run_sim(s, 0, 10000, kTwoFans);                 // boot spin-up
   CHECK(s.state() == State::Calibrating);
   CHECK_NEAR(s.duties()[0], 100, 1e-3);
-  run(s, 10000, 25100, {1480, 1510, 0, 0});     // calibration spin-up + average
+  run_sim(s, 10000, 120000, kTwoFans);            // rank, then min search
   CHECK(s.state() == State::Running);
   CHECK(s.ranking().count == 2 && s.ranking().order[0] == 1 && s.ranking().order[1] == 0);
   Ranking saved; CHECK(s.take_ranking_to_save(&saved)); CHECK(!s.take_ranking_to_save(&saved));
-  CHECK_NEAR(s.duties()[1], 30, 1e-3);
+  CHECK_NEAR(s.duties()[1], 9 + 29.0f * 91.0f / 99.0f, 1e-3);  // leader: 30 % mapped over its 9 % minimum
 }
 TEST(saved_ranking_skips_calibration_and_missing_fan_keeps_it) {
   Supervisor s; s.set_percent(30);
-  s.begin(0, Ranking{{1, 0, 0, 0}, 2, 0b0011});
+  s.begin(0, Ranking{{1, 0, 0, 0}, 2, 0b0011, {}});
   run(s, 0, 10100, {0, 700, 0, 0});              // fan 0 missing
   CHECK(s.state() == State::Running);
   CHECK(s.ranking().mask == 0b0011);
@@ -47,7 +67,7 @@ TEST(saved_ranking_skips_calibration_and_missing_fan_keeps_it) {
 }
 TEST(added_fan_triggers_calibration) {
   Supervisor s; s.set_percent(30);
-  s.begin(0, Ranking{{0, 0, 0, 0}, 1, 0b0001});
+  s.begin(0, Ranking{{0, 0, 0, 0}, 1, 0b0001, {}});
   run(s, 0, 10100, {700, 690, 0, 0});
   CHECK(s.state() == State::Calibrating);
 }
@@ -70,18 +90,19 @@ TEST(leader_stopped_at_zero_percent_followers_zero) {
 }
 TEST(percent_change_during_calibration_applies_after) {
   Supervisor s; s.set_percent(30); s.begin(0, std::nullopt);
-  run(s, 0, 12000, {600, 620, 0, 0});
+  run_sim(s, 0, 12000, kTwoFans);
   s.set_percent(80);
   CHECK_NEAR(s.duties()[0], 100, 1e-3);
-  run(s, 12000, 25100, {1480, 1510, 0, 0});
-  CHECK_NEAR(s.duties()[1], 80, 1e-3);
+  run_sim(s, 12000, 120000, kTwoFans);
+  CHECK(s.state() == State::Running);
+  CHECK_NEAR(s.duties()[1], 9 + 79.0f * 91.0f / 99.0f, 1e-3);
 }
 TEST(recalibrate_while_calibrating_ignored) {
   Supervisor s; s.begin(0, std::nullopt);
-  run(s, 0, 12000, {600, 620, 0, 0});
+  run_sim(s, 0, 12000, kTwoFans);
   s.request_calibration(12000);
-  run(s, 12000, 25100, {1480, 1510, 0, 0});
-  CHECK(s.state() == State::Running);           // didn't restart the 15 s
+  run_sim(s, 12000, 25100, kTwoFans);
+  CHECK(s.duties()[0] < 100);                    // ranking ended at 25 s: the 15 s didn't restart
 }
 TEST(gap_change_retargets_without_reset) {
   Supervisor s = running_with({1, 0}, 50);
@@ -104,7 +125,7 @@ TEST(request_calibration_while_running_starts_immediately) {
   s.request_calibration(10200);
   CHECK(s.state() == State::Calibrating);
   CHECK_NEAR(s.duties()[1], 100, 1e-3);
-  run(s, 10200, 25300, {1480, 1510, 0, 0});
+  run_sim(s, 10200, 130000, kTwoFans);
   CHECK(s.state() == State::Running);
 }
 TEST(set_percent_while_running_resets_followers) {
@@ -130,4 +151,68 @@ TEST(silent_follower_never_exceeds_percent) {
     CHECK(s.duties()[0] <= 50.0f + 1e-3f);
   }
   CHECK_NEAR(s.duties()[1], 50, 1e-3);
+}
+TEST(calibration_finds_each_fans_lowest_starting_duty) {
+  Supervisor s; s.set_percent(30); s.begin(0, std::nullopt);
+  run_sim(s, 0, 120000, kTwoFans);
+  CHECK(s.state() == State::Running);
+  CHECK(s.ranking().count == 2 && s.ranking().order[0] == 1);
+  CHECK(s.ranking().min_duty[0] == 13);           // started at 12 %, +1 % margin
+  CHECK(s.ranking().min_duty[1] == 9);
+  CHECK(s.ranking().min_duty[2] == 0 && s.ranking().min_duty[3] == 0);
+  Ranking saved; CHECK(s.take_ranking_to_save(&saved));
+  CHECK(saved.min_duty[0] == 13 && saved.min_duty[1] == 9);
+}
+TEST(min_search_stays_calibrating_until_done) {
+  Supervisor s; s.set_percent(30); s.begin(0, std::nullopt);
+  run_sim(s, 0, 30000, kTwoFans);                 // ranking done, now searching
+  CHECK(s.state() == State::Calibrating);
+  CHECK(s.duties()[0] < 20 && s.duties()[1] < 20);
+}
+TEST(fan_that_never_starts_gets_the_search_cap) {
+  Supervisor s; s.begin(0, std::nullopt); s.set_percent(30);
+  FanSim sim{{70, 8, 0, 0}, {14.8f, 15.1f, 0, 0}};
+  // Spins only at >= 70 %: present at 100 % calibration, never starts during the search.
+  run_sim(s, 0, 400000, sim);
+  CHECK(s.state() == State::Running);
+  CHECK(s.ranking().min_duty[0] == 50);
+}
+TEST(fan_that_never_stops_gets_no_minimum) {
+  Supervisor s; s.set_percent(30); s.begin(0, std::nullopt);
+  run(s, 0, 10000, {600, 620, 0, 0});             // boot
+  run(s, 10000, 25100, {1480, 1510, 0, 0});       // rank
+  run(s, 25100, 120000, {200, 210, 0, 0});        // still turning at 0 %
+  CHECK(s.state() == State::Running);
+  CHECK(s.ranking().min_duty[0] == 0 && s.ranking().min_duty[1] == 0);
+}
+TEST(one_percent_runs_every_fan_at_its_minimum_even_if_gap_breaks) {
+  Ranking r{{1, 0, 0, 0}, 2, 0b0011, {13, 9, 0, 0}};
+  Supervisor s; s.set_percent(1); s.begin(0, r);
+  CHECK_NEAR(s.duties()[1], 9, 1e-3);             // leader at its own minimum
+  CHECK_NEAR(s.duties()[0], 13, 1e-3);
+  // Follower is far above its target (needs to slow down) but must not drop below 13 %.
+  for (uint32_t t = 0; t <= 120000; t += 100) {
+    s.update(t, {300, 250, 0, 0});
+    CHECK(s.duties()[0] >= 13.0f - 1e-3f);
+  }
+  CHECK(s.state() == State::Running);
+  CHECK_NEAR(s.duties()[1], 9, 1e-3);
+}
+TEST(percent_maps_through_each_fans_minimum) {
+  Ranking r{{1, 0, 0, 0}, 2, 0b0011, {13, 9, 0, 0}};
+  Supervisor s; s.set_percent(100); s.begin(0, r);
+  CHECK_NEAR(s.duties()[0], 100, 1e-3);
+  s.set_percent(0);
+  CHECK_NEAR(s.duties()[0], 0, 1e-3);             // off still means 0 %
+  CHECK_NEAR(s.duties()[1], 0, 1e-3);
+  s.set_percent(50.5f);
+  CHECK_NEAR(s.duties()[1], 9 + 49.5f * 91.0f / 99.0f, 1e-3);
+  CHECK_NEAR(s.duties()[2], 50.5f, 1e-3);         // unranked channel: pass through
+}
+TEST(off_lets_followers_reach_zero) {
+  Ranking r{{1, 0, 0, 0}, 2, 0b0011, {13, 9, 0, 0}};
+  Supervisor s; s.set_percent(0); s.begin(0, r);
+  run(s, 0, 30000, {0, 0, 0, 0});
+  CHECK_NEAR(s.duties()[0], 0, 1e-3);
+  CHECK_NEAR(s.duties()[1], 0, 1e-3);
 }

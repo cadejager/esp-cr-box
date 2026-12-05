@@ -17,8 +17,9 @@ namespace logic = ::cr_fans::logic;
 class CrFans : public Component {
  public:
   // Called from codegen, once per configured fan (1-4), in channel order.
-  void add_fan(output::FloatOutput *out, sensor::Sensor *rpm, sensor::Sensor *rank);
+  void add_fan(output::FloatOutput *out, sensor::Sensor *rpm, sensor::Sensor *rank, sensor::Sensor *duty);
   void set_fans_detected_sensor(sensor::Sensor *s) { fans_detected_sensor_ = s; }
+  void set_fan_rpm_sensor(sensor::Sensor *s) { fan_rpm_sensor_ = s; }
 
   void setup() override;
   void loop() override;
@@ -38,6 +39,7 @@ class CrFans : public Component {
     output::FloatOutput *output{nullptr};
     sensor::Sensor *rpm{nullptr};
     sensor::Sensor *rank{nullptr};
+    sensor::Sensor *duty{nullptr};
     float last_rpm{0.0f};
     float written_duty{-1.0f};  // percent; -1 forces the first write
     int16_t published_rank{-1};  // 0 = unavailable; -1 forces the first publish
@@ -45,11 +47,15 @@ class CrFans : public Component {
 
   void write_duties_();
   void publish_ranking_();
+  void publish_fan_rpm_(uint32_t now);
   void log_ranking_(const char *prefix) const;
 
   Channel channels_[logic::kMaxFans];
   uint8_t channel_count_{0};
   sensor::Sensor *fans_detected_sensor_{nullptr};
+  sensor::Sensor *fan_rpm_sensor_{nullptr};
+  float published_fan_rpm_{-1.0f};
+  uint32_t last_fan_rpm_ms_{0};
 
   logic::Supervisor supervisor_;
   logic::Gaps gaps_;

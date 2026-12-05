@@ -39,6 +39,11 @@ uint8_t present_mask(const RpmArray &rpm, float threshold_rpm);
 // Channels in mask, fastest first; ties broken by lower channel index.
 std::vector<uint8_t> rank_by_rpm(const RpmArray &rpm, uint8_t mask);
 
+// Fan duty for HA percent pct on a fan whose lowest reliable duty is min_duty:
+// 0 -> 0 (off); (0, 1] -> min_duty; 1-100 spread linearly over min_duty-100.
+// min_duty 0 (unknown, or the fan never stops) passes pct straight through.
+float map_percent(float pct, float min_duty);
+
 enum class BootAction { UseSaved, Calibrate };
 
 // Calibrate if nothing valid is saved or a fan is present that was not saved.

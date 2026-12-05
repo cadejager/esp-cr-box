@@ -50,3 +50,11 @@ TEST(decide_boot_rules) {
   CHECK(decide_boot(true, 0b0011, 0b0000) == BootAction::UseSaved);   // all stopped at 0 %
   CHECK(decide_boot(true, 0b0011, 0b0111) == BootAction::Calibrate);  // fan added
 }
+TEST(map_percent_spreads_1_to_100_over_min_to_100) {
+  CHECK_NEAR(map_percent(0, 20), 0, 1e-3);        // off stays off
+  CHECK_NEAR(map_percent(1, 20), 20, 1e-3);       // 1 % = the fan's minimum
+  CHECK_NEAR(map_percent(100, 20), 100, 1e-3);
+  CHECK_NEAR(map_percent(50.5f, 20), 60, 1e-3);   // linear in between
+  CHECK_NEAR(map_percent(0.5f, 20), 20, 1e-3);    // any "on" value floors at the minimum
+  CHECK_NEAR(map_percent(30, 0), 30, 1e-3);       // no minimum known: pass through
+}

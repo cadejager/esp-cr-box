@@ -169,6 +169,16 @@ stopped/absent fan reads 0.
   - an HA button "Recalibrate", and
   - a 5-second long press on the board's BT button (GPIO9).
 
+### Minimum duty (added during bring-up)
+
+After ranking, calibration stops every present fan (0 %, up to 30 s), then raises
+each one 1 % every 3 s until it starts turning (>50 RPM). That duty +1 % is the
+fan's minimum, saved with the ranking. A fan still turning at 0 % gets no minimum
+(0); one that hasn't started by 50 % gets 50 %. While running, HA 1-100 % maps
+linearly onto each fan's minimum-100 % duty, and no fan's duty drops below its
+minimum while the purifier is on, even if that breaks the gaps. 0 % stays 0 %.
+This replaces "Can't reach target" below for the low end.
+
 ### Control
 
 - HA sets one percentage `P` (0–100). HA "off" is treated as 0%.

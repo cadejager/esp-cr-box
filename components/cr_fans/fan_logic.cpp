@@ -16,6 +16,15 @@ float follower_step(float duty_pct, float actual_rpm, float target_rpm, const St
   return std::clamp(duty_pct + step, 0.0f, 100.0f);
 }
 
+float map_percent(float pct, float min_duty) {
+  if (pct <= 0.0f)
+    return 0.0f;
+  if (min_duty <= 0.0f)
+    return std::min(pct, 100.0f);
+  const float p = std::clamp(pct, 1.0f, 100.0f);
+  return min_duty + (p - 1.0f) * (100.0f - min_duty) / 99.0f;
+}
+
 float sanitize_rpm(float raw, float previous) {
   if (std::isnan(raw) || raw < 0.0f)
     return 0.0f;

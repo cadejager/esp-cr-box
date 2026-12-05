@@ -147,20 +147,32 @@ cr_fans:
       rpm_sensor: fan1_rpm
       rank:
         name: "Fan 1 Rank"
+      duty:
+        name: "Fan 1 PWM"
     - output: fan2_pwm
       rpm_sensor: fan2_rpm
       rank:
         name: "Fan 2 Rank"
+      duty:
+        name: "Fan 2 PWM"
     - output: fan3_pwm
       rpm_sensor: fan3_rpm
       rank:
         name: "Fan 3 Rank"
+      duty:
+        name: "Fan 3 PWM"
     - output: fan4_pwm
       rpm_sensor: fan4_rpm
       rank:
         name: "Fan 4 Rank"
+      duty:
+        name: "Fan 4 PWM"
   fans_detected:
     name: "Fans Detected"
+  # The fastest fan's RPM. Meant to be the only RPM entity enabled by default
+  # in the final release (see "Before final release" in README.md).
+  fan_rpm:
+    name: "Fan RPM"
 
 fan:
   - platform: template
@@ -177,6 +189,7 @@ number:
   - platform: template
     id: gap
     name: "Gap"
+    entity_category: config
     unit_of_measurement: RPM
     min_value: 50
     max_value: 300
@@ -189,6 +202,7 @@ number:
   - platform: template
     id: gap_increase
     name: "Gap increase"
+    entity_category: config
     unit_of_measurement: RPM
     min_value: 0
     max_value: 100
@@ -202,6 +216,7 @@ number:
 button:
   - platform: template
     name: "Recalibrate"
+    entity_category: config
     on_press:
       - lambda: id(cr).recalibrate();
 
@@ -211,7 +226,7 @@ globals:
     initial_value: "false"
   - id: led_color
     type: int
-    initial_value: "0"  # 0 off, 1 blue, 2 amber, 3 red
+    initial_value: "0"  # 0 off, 1 blue, 2 amber, 3 red, 4 green
 
 light:
   - platform: esp32_rmt_led_strip
@@ -228,22 +243,24 @@ switch:
     name: "Status LED"
     id: status_led_enabled
     optimistic: true
-    restore_mode: RESTORE_DEFAULT_ON
+    restore_mode: RESTORE_DEFAULT_OFF
     entity_category: config
 
-# LED is off when all is well; lit only for calibrating, disconnected, or no fans.
+# Problems always show: pulsing blue = calibrating, amber = Wi-Fi or HA
+# disconnected, red = no fans. When all is well the LED is solid green if the
+# "Status LED" switch is on, and off if it is off.
 interval:
   - interval: 500ms
     then:
       - lambda: |-
           if (!id(boot_done)) return;
           int want = 0;
-          if (!id(status_led_enabled).state) want = 0;
-          else if (id(cr).state() == ::cr_fans::logic::State::Calibrating) want = 1;
+          if (id(cr).state() == ::cr_fans::logic::State::Calibrating) want = 1;
           else if (!network::is_connected() ||
                    !api::global_api_server->is_connected()) want = 2;
           else if (id(cr).state() == ::cr_fans::logic::State::Running &&
                    id(cr).fans_detected() == 0) want = 3;
+          else if (id(status_led_enabled).state) want = 4;
           // Calibrating pulses: toggle each tick.
           if (want == 1 && id(led_color) == 1) want = 0;
           if (want == id(led_color)) return;
@@ -257,7 +274,8 @@ interval:
             call.set_brightness(0.4f);
             if (want == 1) call.set_rgb(0.0f, 0.0f, 1.0f);
             else if (want == 2) call.set_rgb(1.0f, 0.5f, 0.0f);
-            else call.set_rgb(1.0f, 0.0f, 0.0f);
+            else if (want == 3) call.set_rgb(1.0f, 0.0f, 0.0f);
+            else call.set_rgb(0.0f, 1.0f, 0.0f);
           }
           call.perform();
 

@@ -1,5 +1,6 @@
 #include "cr_fans.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <optional>
@@ -28,23 +29,29 @@ static bool same_ranking(const logic::Ranking &a, const logic::Ranking &b) {
   for (uint8_t i = 0; i < a.count && i < logic::kMaxFans; i++)
     if (a.order[i] != b.order[i])
       return false;
+  for (int i = 0; i < logic::kMaxFans; i++)
+    if (a.min_duty[i] != b.min_duty[i])
+      return false;
   return true;
 }
 
-void CrFans::add_fan(output::FloatOutput *out, sensor::Sensor *rpm, sensor::Sensor *rank) {
+void CrFans::add_fan(output::FloatOutput *out, sensor::Sensor *rpm, sensor::Sensor *rank, sensor::Sensor *duty) {
   if (channel_count_ >= logic::kMaxFans)
     return;
   Channel &c = channels_[channel_count_++];
   c.output = out;
   c.rpm = rpm;
   c.rank = rank;
+  c.duty = duty;
 }
 
 void CrFans::setup() {
-  pref_ = global_preferences->make_preference<logic::Ranking>(fnv1_hash("cr_fans_ranking"));
+  pref_ = global_preferences->make_preference<logic::Ranking>(fnv1_hash("cr_fans_ranking_v2"));  // v2: adds per-fan minimum duty
   std::optional<logic::Ranking> saved;
   logic::Ranking loaded{};
   if (pref_.load(&loaded) && loaded.count >= 1 && loaded.count <= logic::kMaxFans) {
+    for (uint8_t &m : loaded.min_duty)
+      m = std::min<uint8_t>(m, 100);
     saved = loaded;
   }
   supervisor_.begin(millis(), saved);
@@ -84,8 +91,10 @@ void CrFans::loop() {
 
   publish_ranking_();
 
-  // Bring-up aid: one DEBUG line every 5 s with each fan's duty and RPM.
   const uint32_t now = millis();
+  publish_fan_rpm_(now);
+
+  // Bring-up aid: one DEBUG line every 5 s with each fan's duty and RPM.
   if (now - last_status_log_ms_ >= 5000) {
     last_status_log_ms_ = now;
     char buf[160];
@@ -106,6 +115,8 @@ void CrFans::write_duties_() {
       continue;
     c.written_duty = duties[i];
     c.output->set_level(duties[i] / 100.0f);
+    if (c.duty != nullptr)
+      c.duty->publish_state(duties[i]);
   }
 }
 
@@ -139,13 +150,28 @@ void CrFans::publish_ranking_() {
   }
 }
 
+// "Fan RPM": the fastest fan's RPM, published at most once a second and only on change.
+void CrFans::publish_fan_rpm_(uint32_t now) {
+  if (fan_rpm_sensor_ == nullptr || now - last_fan_rpm_ms_ < 1000)
+    return;
+  last_fan_rpm_ms_ = now;
+  float fastest = 0.0f;
+  for (uint8_t i = 0; i < channel_count_; i++)
+    fastest = std::max(fastest, channels_[i].last_rpm);
+  fastest = std::round(fastest);
+  if (fastest == published_fan_rpm_)
+    return;
+  published_fan_rpm_ = fastest;
+  fan_rpm_sensor_->publish_state(fastest);
+}
+
 void CrFans::log_ranking_(const char *prefix) const {
   const logic::Ranking &r = supervisor_.ranking();
-  char buf[32] = "";
+  char buf[96] = "";
   size_t len = 0;
   for (uint8_t k = 0; k < r.count && k < logic::kMaxFans && len < sizeof(buf); k++)
-    len += snprintf(buf + len, sizeof(buf) - len, "%sFan %u", k ? " > " : "",
-                    static_cast<unsigned>(r.order[k] + 1));
+    len += snprintf(buf + len, sizeof(buf) - len, "%sFan %u (min %u%%)", k ? " > " : "",
+                    static_cast<unsigned>(r.order[k] + 1), static_cast<unsigned>(r.min_duty[r.order[k]]));
   ESP_LOGI(TAG, "%s: %u fan(s) [%s] mask 0x%X", prefix, static_cast<unsigned>(r.count), r.count ? buf : "none",
            static_cast<unsigned>(r.mask));
 }
@@ -176,8 +202,10 @@ void CrFans::dump_config() {
   ESP_LOGCONFIG(TAG, "  State: %s", state_name(supervisor_.state()));
   for (uint8_t i = 0; i < channel_count_; i++) {
     LOG_SENSOR("  ", "Rank", channels_[i].rank);
+    LOG_SENSOR("  ", "Duty", channels_[i].duty);
   }
   LOG_SENSOR("  ", "Fans detected", fans_detected_sensor_);
+  LOG_SENSOR("  ", "Fan RPM", fan_rpm_sensor_);
 }
 
 }  // namespace cr_fans
