@@ -154,8 +154,7 @@ stopped/absent fan reads 0.
   (e.g. 200 RPM) while being driven.
 - **Calibration:** drive every channel at 100%, wait for spin-up
   (~10 s), average each fan's RPM over ~5 s, rank present fans fastest
-  first. Absent channels are ignored and their PWM held at 100% (harmless,
-  nothing attached).
+  first. Absent channels are ignored.
 - **Persisted ranking:** the ranking and the set of present fans are
   saved to flash. On boot, the device **does not** calibrate if a saved
   ranking exists. It goes straight to the restored HA speed, waits for
@@ -258,7 +257,8 @@ one 2.4 GHz radio, so Wi-Fi and Thread are not configured together.
 
 - Pin assignment above.
 - Fan 2 tach uses the internal pull-up until more resistors arrive.
-- Absent channels held at 100% duty.
+- Channels not in the ranking run at the HA percentage (so a fan
+  plugged in later doesn't blast at full speed).
 - BT button long press = 5 s.
 - Presence at boot is checked at the restored speed (no extra
   mid-speed burst). If the fans stop at low duty and the restored speed
