@@ -21,10 +21,10 @@ Record pass/fail and notes in the table.
 | # | Check | Pass / Fail | Notes |
 |---|-------|-------------|-------|
 | 1 | Both fans (and "Fans Detected" = 2) appear in HA | | |
-| 2 | Switch toggled on while running: Fan N RPM appears within ~2 s; PWM on its next change | Pass | On: Fan 1-4 RPM updated within a second or two and PWM followed a speed change. Off: per-fan values froze while Fan RPM kept following the speed |
-| 3 | Fan stops (HA off): Fan RPM drops to 0 promptly, not after 15 min | Pass | Dropped to 0 within seconds and rose as quickly on restart; history at a steady speed shows sparse points (~15 min heartbeat) |
-| 4 | Unpopulated channel (fan 3/4): copy sensors stay at 0 / don't error with switch on | Pass | Fan 3/4 RPM read 0 with the switch on, no errors |
-| 5 | HA history carry-over: entity object IDs still `sensor.cr_box_fan_1_rpm` etc. | Pass | No duplicate or unavailable Fan 1-4 RPM entities; Fan 1 RPM history continuous across the update |
+| 2 | Fan 2 RPM is as steady as fan 1: smoothed values within +/-20 RPM at a fixed duty | Pass | Both within about +/-2 RPM at every speed |
+| 3 | Calibration ranks the faster fan first (Fan N Rank sensors) | Pass | Fan 2 (1536 RPM) > Fan 1 (1471 RPM) at 100 % |
+| 4 | The follower settles 75 +/- 15 RPM below the leader within 60 s, with no hunting | Pass | Gap 66 at 30 %, 65-75 at 60 %, 69 at about 66 %, 65 at 100 %; settled within 10-15 s; follower PWM steady (no oscillation) |
+| 5 | Setting Gap = 150 makes the follower retarget to about 150 RPM below the leader | Pass | At 50 %: gap 147 (844 / 697 RPM); back to 75 gave 77; each settled within about 15 s |
 | 6 | A reboot does not run calibration (LED does not pulse blue; ranks unchanged) | Pass | Saved ranking loaded on reboot |
 | 7 | A 5 s long press on BT runs calibration | Pass | From both off and on; LED pulsed blue throughout. HA Recalibrate button also works |
 | 8 | Status LED switch on: solid green when all is well; off: dark | Pass | Green with switch on (also while the purifier is off); dark with it off; after calibration returns to green / dark as set |
