@@ -41,8 +41,8 @@ publishes.
 ## Commands
 
 Run from the repo root. ESPHome lives in a local venv (`_venv/`, gitignored).
-The version is pinned to match CI (`ESPHOME_VERSION` in both workflows); bump all
-three together.
+The version is pinned to match CI (`ESPHOME_VERSION` in both workflows, and the
+README's venv command); bump all of them together.
 
 ```sh
 uv venv _venv && uv pip install --python _venv esphome==2026.11.2   # first time only

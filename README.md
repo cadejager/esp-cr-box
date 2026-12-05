@@ -76,6 +76,14 @@ it shows the device as out of date after each release, and you click **Install**
 The fan calibration survives power cycles. It may re-run after a firmware
 update, which takes about a minute and is fine.
 
+### Upgrading a box flashed with an older build
+
+Flash the new image once over USB (12 V disconnected), or use the installer. Wi-Fi
+details entered earlier are wiped, so re-enter them via the hotspot or Improv. The
+box appears in HA as a new `cr-box-xxxxxx` device: adopt it in the ESPHome add-on
+and remove the old device entry. A recalibration may run (loud, about a minute);
+that is expected.
+
 ## Build it yourself
 
 For developers. ESPHome lives in a local venv; the pin matches CI.
