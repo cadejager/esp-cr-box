@@ -52,6 +52,20 @@ Stops at 0 %?  Fan 1: yes  Fan 2: yes
 Lowest duty at which each fan starts (calibration): Fan 1 9 %, Fan 2 9 %
 (saved minimum 10 % each, with the +1 % margin)
 
-## 4. Notes / follow-ups
+## 4. Reporting (Fan Diagnostics switch)
+
+Flashed over USB; the config change wiped Wi-Fi credentials. Row 1 was checked
+from USB logs; rows 2-6 in HA by the owner after re-entering Wi-Fi (2026-12-05).
+
+| # | Check | Result | Notes |
+|---|-------|--------|-------|
+| 1 | Switch off at boot (reflash): fans still ranked/calibrated and gap-controlled | Pass (log only) | Reflash with the saved ranking kept (the log showed no recalibration). Booting -> Running; 5 s `cr_fans` log shows F1 ~915 / F2 ~980 RPM, F3/F4 0 (unpopulated). Gating can't be seen in DEBUG logs (`Sensor::publish_state` logs only at VERBOSE), so it is covered by row 2 |
+| 2 | Switch toggled on while running: Fan N RPM appears within ~2 s; PWM on its next change | Pass | On: Fan 1-4 RPM updated within a second or two and PWM followed a speed change. Off: per-fan values froze while Fan RPM kept following the speed |
+| 3 | Fan stops (HA off): Fan RPM drops to 0 promptly, not after 15 min | Pass | Dropped to 0 within seconds and rose as quickly on restart; history at a steady speed shows sparse points (~15 min heartbeat) |
+| 4 | Unpopulated channel (fan 3/4): copy sensors stay at 0 / don't error with switch on | Pass | Fan 3/4 RPM read 0 with the switch on, no errors |
+| 5 | HA history carry-over: entity object IDs still `sensor.cr_box_fan_1_rpm` etc. | Pass | No duplicate or unavailable Fan 1-4 RPM entities; Fan 1 RPM history continuous across the update |
+| 6 | Switch state survives a power cycle | Pass | Switched on, power-cycled: came back on, fans went straight to Running without recalibrating |
+
+## 5. Notes / follow-ups
 
 ____________________________________________________________
