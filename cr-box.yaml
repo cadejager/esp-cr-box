@@ -68,12 +68,14 @@ output:
     inverted: false
 
 sensor:
+  # These raw tachs are internal: they feed the fan controller. Home Assistant
+  # sees the gated copy sensors below instead.
   # Tach: 2 pulses per revolution, so RPM = pulses/min x 0.5.
   # Each tach has an external 10k pull-up to 3V3; the internal pull-up stays on
   # only so an unpopulated channel reads 0 instead of floating.
   - platform: pulse_meter
     id: fan1_rpm
-    name: "Fan 1 RPM"
+    internal: true
     pin:
       number: GPIO14
       mode:
@@ -88,7 +90,7 @@ sensor:
       - throttle_average: 1s
   - platform: pulse_meter
     id: fan2_rpm
-    name: "Fan 2 RPM"
+    internal: true
     pin:
       number: GPIO7
       mode:
@@ -103,7 +105,7 @@ sensor:
       - throttle_average: 1s
   - platform: pulse_meter
     id: fan3_rpm
-    name: "Fan 3 RPM"
+    internal: true
     pin:
       number: GPIO6
       mode:
@@ -118,7 +120,7 @@ sensor:
       - throttle_average: 1s
   - platform: pulse_meter
     id: fan4_rpm
-    name: "Fan 4 RPM"
+    internal: true
     pin:
       number: GPIO2
       mode:
@@ -131,6 +133,33 @@ sensor:
     filters:
       - multiply: 0.5
       - throttle_average: 1s
+  - platform: copy
+    source_id: fan1_rpm
+    id: fan1_rpm_report
+    name: "Fan 1 RPM"
+    entity_category: diagnostic
+    filters: &fan_diag_gate
+      - lambda: |-
+          if (!id(fan_diagnostics).state) return {};
+          return x;
+  - platform: copy
+    source_id: fan2_rpm
+    id: fan2_rpm_report
+    name: "Fan 2 RPM"
+    entity_category: diagnostic
+    filters: *fan_diag_gate
+  - platform: copy
+    source_id: fan3_rpm
+    id: fan3_rpm_report
+    name: "Fan 3 RPM"
+    entity_category: diagnostic
+    filters: *fan_diag_gate
+  - platform: copy
+    source_id: fan4_rpm
+    id: fan4_rpm_report
+    name: "Fan 4 RPM"
+    entity_category: diagnostic
+    filters: *fan_diag_gate
   - platform: uptime
     name: "Uptime"
     entity_category: diagnostic
@@ -149,24 +178,28 @@ cr_fans:
         name: "Fan 1 Rank"
       duty:
         name: "Fan 1 PWM"
+        filters: *fan_diag_gate
     - output: fan2_pwm
       rpm_sensor: fan2_rpm
       rank:
         name: "Fan 2 Rank"
       duty:
         name: "Fan 2 PWM"
+        filters: *fan_diag_gate
     - output: fan3_pwm
       rpm_sensor: fan3_rpm
       rank:
         name: "Fan 3 Rank"
       duty:
         name: "Fan 3 PWM"
+        filters: *fan_diag_gate
     - output: fan4_pwm
       rpm_sensor: fan4_rpm
       rank:
         name: "Fan 4 Rank"
       duty:
         name: "Fan 4 PWM"
+        filters: *fan_diag_gate
   fans_detected:
     name: "Fans Detected"
   # The fastest fan's RPM. Meant to be the only RPM entity enabled by default
@@ -239,6 +272,15 @@ light:
     default_transition_length: 0s
 
 switch:
+  # Gates the per-fan RPM and PWM reports to Home Assistant (the controller
+  # always reads the raw tach sensors regardless).
+  - platform: template
+    name: "Fan Diagnostics"
+    id: fan_diagnostics
+    icon: mdi:fan-alert
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    entity_category: diagnostic
   - platform: template
     name: "Status LED"
     id: status_led_enabled
