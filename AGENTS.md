@@ -27,7 +27,8 @@ duty while on. All "when to run" logic lives in HA automations, not here.
 | `cr-box-core.yaml` | Everything shared: `version`, pins, sensors, HA entities, status LED logic, `cr_fans` source |
 | `cr-box.yaml` | Normal image (what adopted devices build): name, `project:`, `dashboard_import`, includes core |
 | `cr-box-factory.yaml` | Factory image (what the web installer flashes): normal plus `improv_serial` and `improv_ble` |
-| `packages/network-wifi.yaml` | All networking. Swap this one file to move to Thread |
+| `cr-box-thread.yaml` | Thread image: core plus `packages/network-thread.yaml`. Needs substitution `thread_tlv` (CI passes a dummy) |
+| `packages/network-wifi.yaml`, `packages/network-thread.yaml` | All networking; each image includes exactly one. No Wi-Fi or BLE in the Thread one |
 | `components/cr_fans/fan_logic.*` | Pure maths: gaps, follower step, ranking, `map_percent` |
 | `components/cr_fans/fan_supervisor.*` | Pure state machine: Booting, Calibrating (Rank, Stop, Search), Running |
 | `components/cr_fans/cr_fans.*`, `__init__.py` | ESPHome glue and codegen; keep logic out of here |
@@ -56,8 +57,11 @@ _venv/bin/esphome -s cr_fans_source components upload cr-box.yaml --device /dev/
 PYTHONUNBUFFERED=1 timeout 60 _venv/bin/esphome -s cr_fans_source components logs cr-box.yaml --device /dev/ttyACM0 > _logs.log 2>&1
 ```
 
-Do the same with `cr-box-factory.yaml` for the factory image; check both validate
-and compile. Always pass `-s cr_fans_source components`.
+Do the same with `cr-box-factory.yaml` for the factory image, and with
+`cr-box-thread.yaml` plus `-s thread_tlv 0e080000000000010000` (a dummy dataset,
+as in CI) for the Thread image; check all three validate and compile. Never use the
+owner's real Thread dataset: it is a secret that lives only in the add-on.
+Always pass `-s cr_fans_source components`.
 
 **How `cr_fans` is sourced.** `cr-box-core.yaml` has a substitution
 `cr_fans_source` defaulting to `github://cadejager/esp-cr-box@main`, used by

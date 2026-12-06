@@ -159,13 +159,33 @@ cmake --build build/tests
 ctest --test-dir build/tests --output-on-failure
 ```
 
-## Switching to Thread later
+## Switching to Thread
 
-All Wi-Fi specifics live in `packages/network-wifi.yaml` (the `wifi:` config, Improv
-over Bluetooth and the WiFi Signal sensor), included from `cr-box-core.yaml` as `packages: network:`.
-To move to Thread, write a package with an `openthread:` config and point that
-`!include` at it (`cr-box-core.yaml` includes it). Nothing else needs to change; the
-status LED uses the network-agnostic `network::is_connected()`. The C6 has one 2.4 GHz
-radio, so don't configure Wi-Fi and Thread together. The factory image's
-`improv_serial` is Wi-Fi-only and lives in `cr-box-factory.yaml`, so remove or
-replace it for Thread.
+There is a third image, `cr-box-thread.yaml`. It joins your Thread network instead
+of Wi-Fi and is router-eligible (a Full Thread Device), so it can repeat for
+battery-powered Thread devices. It has no Wi-Fi and no Bluetooth: no Improv, no
+Bluetooth proxy. The C6 has one 2.4 GHz radio, so Wi-Fi and Thread are never in the
+same image. It adds one diagnostic entity, **Thread Role**, which reports only when
+the role changes.
+
+Thread can't be set up over Improv, and your Thread dataset never goes in this repo,
+so the installer can't flash it. Switch a box that is already adopted over Wi-Fi:
+
+1. In HA, copy your Thread dataset: **Settings > Devices & services > Thread >
+   Configure**, the **i** next to your network, **Active dataset TLVs**.
+2. In the ESPHome add-on, open **Secrets** and add `thread_tlv: <that hex string>`.
+3. Edit the box's config in the add-on:
+   - change the package URL from `cr-box.yaml` to `cr-box-thread.yaml`;
+   - add `thread_tlv: !secret thread_tlv` under `substitutions:`;
+   - delete the `wifi:` block (and any `captive_portal:`/`improv_*` lines). Thread
+     and Wi-Fi can't be in one config, and the build fails if `wifi:` is left in.
+4. Click **Install**, wireless. This last upload goes over Wi-Fi; after it, the box
+   joins Thread, and HA and the add-on reach it through your Thread border router.
+
+To go back to Wi-Fi, undo step 3 and install over USB (the box is no longer on
+Wi-Fi), or flash the factory image from the installer and set up Wi-Fi again with
+Improv.
+
+All networking lives in `packages/network-wifi.yaml` and
+`packages/network-thread.yaml`; each image includes one. Nothing else depends on
+the network: the status LED uses `network::is_connected()`.

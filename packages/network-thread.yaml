@@ -1,0 +1,23 @@
+# Thread networking for cr-box. Used only by cr-box-thread.yaml.
+# No Wi-Fi and no Bluetooth: nothing here starts the BLE stack (no improv_ble,
+# no bluetooth_proxy), so the 2.4 GHz radio is used for Thread alone.
+#
+# The Thread network details are never in this repo. The image needs the
+# substitution `thread_tlv`: the active operational dataset as a hex string
+# (in HA: Settings > Devices & services > Thread > Configure > your network >
+# the "i" button > Active dataset TLVs). Set it in the adopted config in the
+# ESPHome add-on from a secret:
+#   substitutions:
+#     thread_tlv: !secret thread_tlv
+openthread:
+  tlv: ${thread_tlv}
+  # Full Thread Device: router-eligible, so the box can repeat for the
+  # battery-powered end devices on the mesh.
+  device_type: FTD
+
+text_sensor:
+  # Publishes only when the role changes (leader/router/child/detached).
+  - platform: openthread_info
+    role:
+      name: "Thread Role"
+      entity_category: diagnostic
